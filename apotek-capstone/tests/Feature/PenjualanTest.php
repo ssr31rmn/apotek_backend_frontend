@@ -172,4 +172,38 @@ class PenjualanTest extends TestCase
             ->get(route('kasir.riwayat'))
             ->assertForbidden();
     }
+
+    public function test_riwayat_dan_pdf_tidak_boleh_akses_lintas_apotek(): void
+    {
+        $kasirA = User::where('email', 'kasir.a@apotek.test')->firstOrFail();
+        $kasirB = User::where('email', 'kasir.b@apotek.test')->firstOrFail();
+        $transaksiA = Penjualan::where('no_faktur', 'TRX-20260928-001')->firstOrFail();
+
+        $transaksiB = Penjualan::create([
+            'no_faktur' => 'TRX-APOTEK-B-001',
+            'user_id' => $kasirB->id,
+            'tanggal_penjualan' => CarbonImmutable::today(),
+            'total' => 25000,
+        ]);
+
+        $this->actingAs($kasirA)
+            ->get(route('kasir.riwayat'))
+            ->assertOk()
+            ->assertSee('TRX-20260928-001')
+            ->assertDontSee('TRX-APOTEK-B-001');
+
+        $this->actingAs($kasirA)
+            ->get(route('kasir.riwayat.pdf', $transaksiB))
+            ->assertNotFound();
+
+        $this->actingAs($kasirB)
+            ->get(route('kasir.riwayat'))
+            ->assertOk()
+            ->assertSee('TRX-APOTEK-B-001')
+            ->assertDontSee('TRX-20260928-001');
+
+        $this->actingAs($kasirB)
+            ->get(route('kasir.riwayat.pdf', $transaksiA))
+            ->assertNotFound();
+    }
 }

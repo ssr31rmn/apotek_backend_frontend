@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -98,5 +99,14 @@ class User extends Authenticatable
     public function penjualan(): HasMany
     {
         return $this->hasMany(Penjualan::class);
+    }
+
+    public function scopeForUser(Builder $query, User $user): Builder
+    {
+        if (! $user->apotek) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('apotek', $user->apotek);
     }
 }

@@ -14,9 +14,9 @@ The backend is first because authentication, authorization, tenant isolation, st
 
 | # | Severity | File | Lines | Vulnerability | Confidence |
 |---|----------|------|-------|---------------|------------|
-| 1 | HIGH | `app/Http/Controllers/KasirTransaksiController.php` | 24, 56, 88, 150 | Web cashier queries do not consistently scope medicines by the logged-in pharmacy. A cashier may view, add, remove, or check out medicines belonging to another pharmacy. | 10/10 |
-| 2 | HIGH | `app/Http/Controllers/PenjualanController.php` | 19, 23, 24, 38 | Web sales history, statistics, and PDF exports query sales globally without pharmacy scoping. A user may access another pharmacy's transaction by ID. | 10/10 |
-| 3 | HIGH | `app/Http/Controllers/UserController.php` | 22-25, 40, 61, 77 | Admin user management is global. An admin can list, create, update, or delete users belonging to another pharmacy. | 8/10 |
+| 1 | HIGH | `app/Http/Controllers/KasirTransaksiController.php` | 24, 56, 88, 150 | Web cashier queries do not consistently scope medicines by the logged-in pharmacy. A cashier may view, add, remove, or check out medicines belonging to another pharmacy. | Remediated and covered by tests |
+| 2 | HIGH | `app/Http/Controllers/PenjualanController.php` | 19, 23, 24, 38 | Web sales history, statistics, and PDF exports query sales globally without pharmacy scoping. A user may access another pharmacy's transaction by ID. | Remediated and covered by tests |
+| 3 | HIGH | `app/Http/Controllers/UserController.php` | 22-25, 40, 61, 77 | Admin user management is global. An admin can list, create, update, or delete users belonging to another pharmacy. | Remediated and covered by tests |
 | 4 | MEDIUM | `.env.example` | 4, 24, 35, 37 | The template uses development-oriented debug/logging defaults and does not explicitly require secure session cookies for production deployment. | 8/10 |
 
 ## Recommendations
@@ -50,4 +50,5 @@ The backend is first because authentication, authorization, tenant isolation, st
 
 ## Validation note
 
-The review was read-only. PHP syntax and Composer manifest validation passed, but the Laravel test suite could not be executed before dependencies were installed because `vendor/autoload.php` was absent.
+The Laravel test suite was subsequently executed successfully: **77 tests passed with 477 assertions**.
+The Next.js production build passed and ESLint was cleared after React Hook cleanup.

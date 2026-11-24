@@ -11,17 +11,19 @@ use Illuminate\View\View;
 
 class PenjualanController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
         $hariIni = CarbonImmutable::today();
+        $penjualan = Penjualan::query()->forUser($user);
 
         return view('kasir.riwayat.index', [
-            'riwayat' => Penjualan::with(['user', 'detail.obat'])
+            'riwayat' => (clone $penjualan)->with(['user', 'detail.obat'])
                 ->orderByDesc('tanggal_penjualan')
                 ->paginate(5)
                 ->withQueryString(),
-            'totalHariIni' => Penjualan::whereDate('tanggal_penjualan', $hariIni->toDateString())->sum('total'),
-            'jumlahHariIni' => Penjualan::whereDate('tanggal_penjualan', $hariIni->toDateString())->count(),
+            'totalHariIni' => (clone $penjualan)->whereDate('tanggal_penjualan', $hariIni->toDateString())->sum('total'),
+            'jumlahHariIni' => (clone $penjualan)->whereDate('tanggal_penjualan', $hariIni->toDateString())->count(),
             'tanggalAwalLaporan' => $hariIni->toDateString(),
             'tanggalAkhirLaporan' => $hariIni->toDateString(),
         ]);
@@ -29,13 +31,15 @@ class PenjualanController extends Controller
 
     public function exportRentangPdf(Request $request): Response
     {
+        $user = $request->user();
         $validated = $request->validate([
             'tanggal_mulai' => ['required', 'date_format:Y-m-d'],
             'tanggal_selesai' => ['required', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
         ]);
         $tanggalMulai = CarbonImmutable::createFromFormat('Y-m-d', $validated['tanggal_mulai']);
         $tanggalSelesai = CarbonImmutable::createFromFormat('Y-m-d', $validated['tanggal_selesai']);
-        $penjualan = Penjualan::with(['user', 'detail.obat'])
+        $penjualan = Penjualan::query()->forUser($user)
+            ->with(['user', 'detail.obat'])
             ->whereBetween('tanggal_penjualan', [$tanggalMulai->startOfDay(), $tanggalSelesai->endOfDay()])
             ->orderBy('tanggal_penjualan')
             ->get();
@@ -56,8 +60,13 @@ class PenjualanController extends Controller
         ]);
     }
 
-    public function exportPdf(Penjualan $penjualan): Response
+    public function exportPdf(Request $request, Penjualan $penjualan): Response
     {
+        $penjualan = Penjualan::query()
+            ->forUser($request->user())
+            ->with(['user', 'detail.obat'])
+            ->findOrFail($penjualan->getKey());
+
         $penjualan->load(['user', 'detail.obat']);
 
         $dompdf = new Dompdf;

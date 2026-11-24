@@ -128,7 +128,11 @@ export function ObatTable() {
   }, [search, category, unit, sort, direction, page]);
 
   useEffect(() => {
-    void loadData();
+    const timer = window.setTimeout(() => {
+      void loadData();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   function changeSort(value: string) {

@@ -16,13 +16,15 @@ class UserController extends Controller
     /** Role kasir untuk kedua apotek. */
     private const ROLE_KASIR = ['kasir_apotek_a', 'kasir_apotek_b'];
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $users = User::query()->forUser($request->user());
+
         return view('admin.users.index', [
-            'users' => User::with('roles')->latest()->paginate(10),
-            'totalUser' => User::count(),
-            'totalAdmin' => User::role(self::ROLE_ADMIN)->count(),
-            'totalKasir' => User::role(self::ROLE_KASIR)->count(),
+            'users' => (clone $users)->with('roles')->latest()->paginate(10),
+            'totalUser' => (clone $users)->count(),
+            'totalAdmin' => (clone $users)->role(self::ROLE_ADMIN)->count(),
+            'totalKasir' => (clone $users)->role(self::ROLE_KASIR)->count(),
         ]);
     }
 
@@ -34,6 +36,7 @@ class UserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
+        $data['apotek'] = $request->user()->apotek;
         $role = $this->namaRole($data['jabatan'], $data['apotek']);
         unset($data['jabatan']);
 
@@ -43,14 +46,18 @@ class UserController extends Controller
         return redirect()->route('admin.user.index')->with('success', 'User berhasil ditambahkan.');
     }
 
-    public function edit(User $user): View
+    public function edit(Request $request, User $user): View
     {
+        $user = User::query()->forUser($request->user())->findOrFail($user->getKey());
+
         return view('admin.users.edit', compact('user'));
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $user = User::query()->forUser($request->user())->findOrFail($user->getKey());
         $data = $this->validated($request, $user);
+        $data['apotek'] = $request->user()->apotek;
         $role = $this->namaRole($data['jabatan'], $data['apotek']);
         unset($data['jabatan']);
 
@@ -64,8 +71,10 @@ class UserController extends Controller
         return redirect()->route('admin.user.index')->with('success', 'User berhasil diperbarui.');
     }
 
-    public function destroy(User $user): RedirectResponse
+    public function destroy(Request $request, User $user): RedirectResponse
     {
+        $user = User::query()->forUser($request->user())->findOrFail($user->getKey());
+
         if ($user->id === auth()->id()) {
             return back()->with('error', 'Akun yang sedang digunakan tidak dapat dihapus.');
         }

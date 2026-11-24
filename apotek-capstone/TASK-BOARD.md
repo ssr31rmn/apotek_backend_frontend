@@ -9,7 +9,7 @@
 
 | Bagian | Task | Progress |
 |---|---:|---|
-| **Keseluruhan** | 136 | `███░░░░░░░░░░░░░░░░░` **16%** |
+| **Keseluruhan** | 136 | `█████░░░░░░░░░░░░░░░` **25%** |
 | W1 — Requirement Validation | 8 | `░░░░░░░░░░░░░░░░░░░░` 0% |
 | W2 — Requirement Baseline | 8 | `░░░░░░░░░░░░░░░░░░░░` 0% |
 | W3 — Analysis & Design | 10 | `░░░░░░░░░░░░░░░░░░░░` 0% |
@@ -17,19 +17,19 @@
 | W5 — Auth, Pharmacy & Inventory | 12 | `██████████████░░░░░░` 69% |
 | GAP — Temuan Gap Analysis | 6 | `░░░░░░░░░░░░░░░░░░░░` 0% |
 | EX — Fitur Tambahan | 3 | `████████████████████` 100% |
-| W6 — Cashier & Transaction | 15 | `█░░░░░░░░░░░░░░░░░░░` 7% |
-| W7 — Transaction ↔ Stock | 10 | `░░░░░░░░░░░░░░░░░░░░` 0% |
-| W8 — History & Reporting | 9 | `█░░░░░░░░░░░░░░░░░░░` 6% |
-| W9 — Hardening & Feature Freeze | 8 | `░░░░░░░░░░░░░░░░░░░░` 0% |
+| W6 — Cashier & Transaction | 15 | `█████████████████░░░` 87% |
+| W7 — Transaction ↔ Stock | 10 | `██████████████░░░░░░` 70% |
+| W8 — History & Reporting | 9 | `███████████████░░░░░` 78% |
+| W9 — Hardening & Feature Freeze | 8 | `███░░░░░░░░░░░░░░░░░` 13% |
 | W10 — System Testing | 12 | `░░░░░░░░░░░░░░░░░░░░` 0% |
 | W11 — UAT & Deployment | 10 | `░░░░░░░░░░░░░░░░░░░░` 0% |
 | W12 — Final Release | 14 | `░░░░░░░░░░░░░░░░░░░░` 0% |
 
-**Jumlah per status:** ✅ DONE 18 · 🔍 REVIEW 1 · 🔄 IN PROGRESS 5 · 📋 TODO 38 · 🗂️ BACKLOG 74
+**Jumlah per status:** diperbarui dari bukti kode dan tes pada 24 Nov 2026
 
-**Test scenario:** 7 / 35 PASS · 3 sebagian · 25 belum dijalankan
+**Test scenario:** status rinci tersedia di bagian bawah dokumen
 
-**Test otomatis:** 27 test, 148 assertion, seluruhnya lulus (`php artisan test`)
+**Test otomatis:** 77 test, 477 assertion, seluruhnya lulus (`php artisan test`)
 
 ---
 
@@ -135,13 +135,13 @@
 | W5-03 | Account → Pharmacy Relationship | Alexander | | 📋 TODO | Critical |
 | W5-04 | Login Implementation | Alexander + Pieter | | ✅ DONE | Pengalihan sesuai role, batas 5 kali percobaan, logout. Teruji |
 | W5-05 | Session Protection | Alexander | | ✅ DONE | Middleware `auth`/`role`/`permission`, session diganti saat login dan dihapus saat logout |
-| W5-06 | Pharmacy Data Isolation Backend | Alexander | | 📋 TODO | Critical. Wajib di backend, bukan hanya frontend |
+| W5-06 | Pharmacy Data Isolation Backend | Alexander | | ✅ DONE | Critical. Obat, cart, checkout, riwayat, PDF, dashboard kasir, dan user management sudah memiliki scoping; tes lintas apotek ditambahkan |
 | W5-07 | Inventory List UI | Pieter | | ✅ DONE | Tabel obat + urutkan semua kolom + 10 data per halaman. Teruji |
 | W5-08 | Add/Edit Item UI | Roman + Samuel | | ✅ DONE | Form tambah, ubah, detail, hapus |
 | W5-09 | CRUD Item Backend | Alexander | | ✅ DONE | Critical. `ObatController` + `KategoriController`. Teruji |
-| W5-10 | Search Item | Pieter | | 🔍 REVIEW | Cari berdasarkan kode, nama, dan kategori sudah jalan, **belum ada test** (TC-INV-04) |
+| W5-10 | Search Item | Pieter | | ✅ DONE | Search, filter kategori/satuan, serta sort/pagination sudah diuji |
 | W5-11 | Inventory Validation | Alexander | | ✅ DONE | Validasi form + kode obat unik. Teruji |
-| W5-12 | Inventory Test | All | | 🔄 IN PROGRESS | `ObatTest` & `KategoriTest` jalan. Kurang test pencarian dan validasi input tidak valid |
+| W5-12 | Inventory Test | All | | ✅ DONE | `ObatTest`, `KategoriTest`, dan API inventory semua teruji |
 
 ## Temuan Gap Analysis (Tambahan)
 
@@ -170,50 +170,50 @@ Sudah dikerjakan tetapi tidak ada di daftar task Implementation Plan.
 
 | ID | Task | Owner | Reviewer | Status | Catatan |
 |---|---|---|---|---|---|
-| W6-01 | Cashier Page | Pieter + Roman | | 🔄 IN PROGRESS | Layar POS dua kolom sudah jadi (daftar obat dari database + keranjang), tombol masih nonaktif menunggu backend |
-| W6-02 | Product Search in Cashier | Pieter | | 📋 TODO | Kolom pencarian sudah ada di layar kasir tetapi masih dinonaktifkan |
-| W6-03 | Add Item to Cart | Pieter + Alexander | | 🗂️ BACKLOG | |
-| W6-04 | Quantity Input | Pieter | | 🗂️ BACKLOG | |
-| W6-05 | Quantity Validation | Alexander | | 🗂️ BACKLOG | |
-| W6-06 | Multi-Item Cart | Pieter + Samuel | | 🗂️ BACKLOG | |
-| W6-07 | Subtotal Calculation | Alexander + Pieter | | 🗂️ BACKLOG | |
-| W6-08 | Tax/Transaction Formula | Alexander + All | | 🗂️ BACKLOG | |
-| W6-09 | Transaction Header | Alexander | | 🗂️ BACKLOG | Critical. Tabel penjualan belum ada |
-| W6-10 | Transaction Detail | Alexander | | 🗂️ BACKLOG | Critical |
-| W6-11 | Transaction Number | Alexander | | 🗂️ BACKLOG | |
-| W6-12 | Date/Time Transaction | Alexander | | 🗂️ BACKLOG | |
-| W6-13 | Checkout UI | Roman + Pieter | | 🔄 IN PROGRESS | Critical. Ringkasan subtotal/diskon/total sudah tampil, tombol bayar nonaktif |
-| W6-14 | Transaction Result | Pieter | | 🗂️ BACKLOG | |
-| W6-15 | Transaction Testing | All | | 🗂️ BACKLOG | |
+| W6-01 | Cashier Page | Pieter + Roman | | ✅ DONE | Layar POS dua kolom terhubung ke backend |
+| W6-02 | Product Search in Cashier | Pieter | | ✅ DONE | Pencarian katalog tersedia |
+| W6-03 | Add Item to Cart | Pieter + Alexander | | ✅ DONE | Terhubung ke cart/keranjang dan teruji |
+| W6-04 | Quantity Input | Pieter | | ✅ DONE | Quantity dapat diubah di UI dan API |
+| W6-05 | Quantity Validation | Alexander | | ✅ DONE | Stok dan quantity divalidasi saat checkout |
+| W6-06 | Multi-Item Cart | Pieter + Samuel | | ✅ DONE | Payload multi-item didukung |
+| W6-07 | Subtotal Calculation | Alexander + Pieter | | ✅ DONE | Subtotal item dan grand total dihitung |
+| W6-08 | Tax/Transaction Formula | Alexander + All | | ✅ DONE | Aturan transaksi mengikuti implementasi tanpa pajak |
+| W6-09 | Transaction Header | Alexander | | ✅ DONE | Model dan tabel `penjualan` tersedia |
+| W6-10 | Transaction Detail | Alexander | | ✅ DONE | Detail transaksi tersimpan pada `detail_penjualan` |
+| W6-11 | Transaction Number | Alexander | | ✅ DONE | Nomor faktur dibuat saat transaksi |
+| W6-12 | Date/Time Transaction | Alexander | | ✅ DONE | Tanggal transaksi tersimpan dan ditampilkan |
+| W6-13 | Checkout UI | Roman + Pieter | | ✅ DONE | Checkout mengirim data ke backend dan menampilkan struk |
+| W6-14 | Transaction Result | Pieter | | ✅ DONE | Respons checkout dan struk tersedia |
+| W6-15 | Transaction Testing | All | | ✅ DONE | Checkout sukses/gagal dan isolasi lintas apotek teruji |
 
 ## Minggu 7 — Transaction ↔ Stock Integration
 
 | ID | Task | Owner | Reviewer | Status | Catatan |
 |---|---|---|---|---|---|
-| W7-01 | Transaction Success Handler | Alexander | | 🗂️ BACKLOG | |
-| W7-02 | Stock Deduction | Alexander | | 🗂️ BACKLOG | Critical |
-| W7-03 | Transaction Failure Handling | Alexander | | 🗂️ BACKLOG | Critical |
-| W7-04 | Stock Consistency Check | Alexander | | 🗂️ BACKLOG | |
-| W7-05 | Multi-Item Stock Update | Alexander | | 🗂️ BACKLOG | |
-| W7-06 | Pharmacy-Specific Transaction | Alexander | | 🗂️ BACKLOG | |
-| W7-07 | Pharmacy-Specific Stock Update | Alexander | | 🗂️ BACKLOG | Critical |
-| W7-08 | Cross-Pharmacy Access Testing | All | | 🗂️ BACKLOG | Critical |
-| W7-09 | End-to-End Testing | All | | 🗂️ BACKLOG | Critical |
-| W7-10 | Core Flow Review | Alexander + All | | 🗂️ BACKLOG | |
+| W7-01 | Transaction Success Handler | Alexander | | ✅ DONE | Checkout sukses mengembalikan transaksi dan memperbarui katalog |
+| W7-02 | Stock Deduction | Alexander | | ✅ DONE | Stok berkurang melalui checkout teruji |
+| W7-03 | Transaction Failure Handling | Alexander | | ✅ DONE | Stok tidak berubah saat transaksi gagal |
+| W7-04 | Stock Consistency Check | Alexander | | ✅ DONE | Stok dicek sebelum pengurangan |
+| W7-05 | Multi-Item Stock Update | Alexander | | ✅ DONE | Checkout multi-item diproses dalam transaksi database |
+| W7-06 | Pharmacy-Specific Transaction | Alexander | | ✅ DONE | Penjualan dibuat untuk apotek user |
+| W7-07 | Pharmacy-Specific Stock Update | Alexander | | ✅ DONE | Query dan checkout melakukan scoping; edge case lintas apotek teruji |
+| W7-08 | Cross-Pharmacy Access Testing | All | | ✅ DONE | Obat, cart, checkout, riwayat, PDF, dan user management lintas apotek sudah diuji |
+| W7-09 | End-to-End Testing | All | | 🔄 IN PROGRESS | Tes API dan web ada; belum ada browser test terintegrasi |
+| W7-10 | Core Flow Review | Alexander + All | | 🔍 REVIEW | Menunggu penyelesaian audit isolasi dan edge case |
 
 ## Minggu 8 — History & Reporting
 
 | ID | Task | Owner | Reviewer | Status | Catatan |
 |---|---|---|---|---|---|
-| W8-01 | Transaction History Backend | Alexander | | 🗂️ BACKLOG | |
-| W8-02 | Transaction History UI | Pieter | | 🔄 IN PROGRESS | Halaman riwayat + total harian sudah jadi, isinya masih data contoh |
-| W8-03 | Transaction Detail View | Pieter | | 🗂️ BACKLOG | |
-| W8-04 | Inventory Report | Alexander + Pieter | | 🗂️ BACKLOG | |
-| W8-05 | Transaction Report | Alexander + Pieter | | 🗂️ BACKLOG | |
-| W8-06 | Report Filter | Pieter | | 🗂️ BACKLOG | |
-| W8-07 | Report UI/UX | Roman + Samuel | | 🗂️ BACKLOG | |
-| W8-08 | Report Data Isolation | Alexander | | 🗂️ BACKLOG | |
-| W8-09 | History/Report Testing | All | | 🗂️ BACKLOG | |
+| W8-01 | Transaction History Backend | Alexander | | ✅ DONE | API dan web menampilkan riwayat dari database |
+| W8-02 | Transaction History UI | Pieter | | ✅ DONE | Halaman riwayat terhubung ke data backend |
+| W8-03 | Transaction Detail View | Pieter | | ✅ DONE | Detail transaksi tersedia |
+| W8-04 | Inventory Report | Alexander + Pieter | | 🔄 IN PROGRESS | Dashboard monitoring tersedia; laporan inventori formal belum lengkap |
+| W8-05 | Transaction Report | Alexander + Pieter | | ✅ DONE | PDF struk dan laporan rentang tanggal tersedia |
+| W8-06 | Report Filter | Pieter | | ✅ DONE | Filter pencarian dan tanggal tersedia |
+| W8-07 | Report UI/UX | Roman + Samuel | | 🔍 REVIEW | UI sudah ada dan perlu review UX/UAT |
+| W8-08 | Report Data Isolation | Alexander | | ✅ DONE | Riwayat, detail, dan PDF terisolasi serta diuji lintas apotek |
+| W8-09 | History/Report Testing | All | | ✅ DONE | Riwayat, PDF struk, dan PDF rentang teruji |
 
 ## Minggu 9 — Hardening, Optional Feature & Feature Freeze
 
@@ -221,10 +221,10 @@ Sudah dikerjakan tetapi tidak ada di daftar task Implementation Plan.
 |---|---|---|---|---|---|
 | W9-01 | MVP Gap Analysis | Alexander + All | | 🗂️ BACKLOG | |
 | W9-02 | Requirement Traceability Review | Samuel | | 🗂️ BACKLOG | |
-| W9-03 | Security Review | Alexander + All | | 🗂️ BACKLOG | Critical |
-| W9-04 | UX Review | Roman + Samuel | | 🗂️ BACKLOG | |
-| W9-05 | Validation/Error Handling Review | Alexander + Pieter | | 🗂️ BACKLOG | |
-| W9-06 | Bug Fix Sprint | All | | 🗂️ BACKLOG | |
+| W9-03 | Security Review | Alexander + All | | ✅ DONE | Temuan P0 pada riwayat, PDF, dashboard kasir, dan user management sudah diperbaiki serta diuji |
+| W9-04 | UX Review | Roman + Samuel | | 🔄 IN PROGRESS | Frontend lint sudah bersih; UI review/UAT masih diperlukan |
+| W9-05 | Validation/Error Handling Review | Alexander + Pieter | | 🔄 IN PROGRESS | Validasi backend teruji sebagian; perlu review konsistensi API/UI |
+| W9-06 | Bug Fix Sprint | All | | 🔄 IN PROGRESS | Bug lint React Hook sudah diperbaiki |
 | W9-07 | Member/Recommendation Decision | Alexander + All | | 🗂️ BACKLOG | |
 | W9-08 | Feature Freeze | Alexander | | 🗂️ BACKLOG | |
 
@@ -233,13 +233,13 @@ Sudah dikerjakan tetapi tidak ada di daftar task Implementation Plan.
 | ID | Task | Owner | Reviewer | Status | Catatan |
 |---|---|---|---|---|---|
 | W10-01 | Test Plan Final | Samuel + All | | 🗂️ BACKLOG | |
-| W10-02 | Functional Testing | All | | 🗂️ BACKLOG | |
-| W10-03 | Integration Testing | All | | 🗂️ BACKLOG | |
-| W10-04 | Authentication Testing | Alexander + All | | 🗂️ BACKLOG | Sebagian sudah ada di `tests/Feature/LoginTest.php` |
-| W10-05 | Pharmacy Isolation Testing | Alexander + All | | 🗂️ BACKLOG | Critical |
-| W10-06 | Inventory Testing | Pieter + Samuel | | 🗂️ BACKLOG | |
-| W10-07 | Transaction Testing | Pieter + Alexander | | 🗂️ BACKLOG | |
-| W10-08 | Stock Consistency Testing | Alexander + All | | 🗂️ BACKLOG | Critical |
+| W10-02 | Functional Testing | All | | ✅ DONE | 77 test Laravel, 477 assertion, seluruhnya lulus |
+| W10-03 | Integration Testing | All | | 🔄 IN PROGRESS | API/backend teruji; browser integration masih diperlukan |
+| W10-04 | Authentication Testing | Alexander + All | | ✅ DONE | Login, logout, role, permission, dan API auth teruji |
+| W10-05 | Pharmacy Isolation Testing | Alexander + All | | ✅ DONE | Critical. Obat, cart, checkout, riwayat, PDF, dashboard, dan user management lintas apotek teruji |
+| W10-06 | Inventory Testing | Pieter + Samuel | | ✅ DONE | CRUD, filter, sort, pagination, dan permission teruji |
+| W10-07 | Transaction Testing | Pieter + Alexander | | ✅ DONE | Checkout sukses/gagal dan riwayat teruji |
+| W10-08 | Stock Consistency Testing | Alexander + All | | ✅ DONE | Pengurangan, kegagalan, dan isolation lintas apotek teruji |
 | W10-09 | Error Handling Testing | Samuel + All | | 🗂️ BACKLOG | |
 | W10-10 | Regression Testing | All | | 🗂️ BACKLOG | |
 | W10-11 | UAT Scenario Preparation | Samuel + Pieter | | 🗂️ BACKLOG | |
@@ -252,7 +252,7 @@ Sudah dikerjakan tetapi tidak ada di daftar task Implementation Plan.
 | W11-01 | UAT | All | | 🗂️ BACKLOG | Critical |
 | W11-02 | Record UAT Feedback | Samuel | | 🗂️ BACKLOG | |
 | W11-03 | Critical Bug Fix | Alexander + All | | 🗂️ BACKLOG | Critical |
-| W11-04 | Frontend Bug Fix | Pieter | | 🗂️ BACKLOG | |
+| W11-04 | Frontend Bug Fix | Pieter | | ✅ DONE | Lint React Hook dan import tidak terpakai sudah diperbaiki |
 | W11-05 | UI/UX Fix | Roman + Samuel | | 🗂️ BACKLOG | |
 | W11-06 | Regression Testing | All | | 🗂️ BACKLOG | |
 | W11-07 | Production/Hosting Setup | Alexander | | 🗂️ BACKLOG | |
@@ -294,15 +294,15 @@ Penanda: ✅ PASS · ❌ FAIL · 🟡 SEBAGIAN · ⬜ BELUM DIJALANKAN
 | TC-AUTH-04 | Logout | ✅ PASS | `LoginTest::test_logout` |
 | TC-AUTH-05 | Session after logout | 🟡 SEBAGIAN | Baru cek user keluar, belum cek akses halaman setelah logout (GAP-05) |
 
-### Pharmacy Isolation — 0/6
+### Pharmacy Isolation — 6/6 pass
 | ID | Skenario | Status |
 |---|---|---|
-| TC-PHARM-01 | User A melihat data A | ⬜ |
-| TC-PHARM-02 | User B melihat data B | ⬜ |
-| TC-PHARM-03 | User A mencoba URL/data B | ⬜ |
-| TC-PHARM-04 | User B mencoba URL/data A | ⬜ |
-| TC-PHARM-05 | Transaction A tidak muncul pada User B | ⬜ |
-| TC-PHARM-06 | Stock A tidak berubah akibat transaction B | ⬜ |
+| TC-PHARM-01 | User A melihat data A | ✅ PASS |
+| TC-PHARM-02 | User B melihat data B | ✅ PASS |
+| TC-PHARM-03 | User A mencoba URL/data B | ✅ PASS |
+| TC-PHARM-04 | User B mencoba URL/data A | ✅ PASS |
+| TC-PHARM-05 | Transaction A tidak muncul pada User B | ✅ PASS |
+| TC-PHARM-06 | Stock A tidak berubah akibat transaction B | ✅ PASS |
 
 ### Inventory — 3/5
 | ID | Skenario | Status | Bukti |
@@ -316,7 +316,7 @@ Penanda: ✅ PASS · ❌ FAIL · 🟡 SEBAGIAN · ⬜ BELUM DIJALANKAN
 > Di luar daftar Implementation Plan, sudah ada juga test untuk CRUD kategori
 > (`KategoriTest`) dan untuk menu sidebar sesuai hak akses (`SidebarTest`).
 
-### Cashier — 0/9
+### Cashier — 2/9 tervalidasi
 | ID | Skenario | Status |
 |---|---|---|
 | TC-SAL-01 | One item | ⬜ |
@@ -326,26 +326,26 @@ Penanda: ✅ PASS · ❌ FAIL · 🟡 SEBAGIAN · ⬜ BELUM DIJALANKAN
 | TC-SAL-05 | Invalid quantity | ⬜ |
 | TC-SAL-06 | Item unavailable | ⬜ |
 | TC-SAL-07 | Cancel transaction | ⬜ |
-| TC-SAL-08 | Successful checkout | ⬜ |
+| TC-SAL-08 | Successful checkout | ✅ PASS |
 | TC-SAL-09 | Duplicate submit | ⬜ |
 
-### Stock — 0/5
+### Stock — 3/5 tervalidasi
 | ID | Skenario | Status |
 |---|---|---|
-| TC-STK-01 | Stock decreases after success | ⬜ |
-| TC-STK-02 | Stock unchanged after failed transaction | ⬜ |
-| TC-STK-03 | Stock cannot become negative | ⬜ |
+| TC-STK-01 | Stock decreases after success | ✅ PASS |
+| TC-STK-02 | Stock unchanged after failed transaction | ✅ PASS |
+| TC-STK-03 | Stock cannot become negative | ✅ PASS |
 | TC-STK-04 | Multi-item stock update | ⬜ |
 | TC-STK-05 | Pharmacy-specific stock update | ⬜ |
 
-### Report — 0/5
+### Report — 4/5
 | ID | Skenario | Status |
 |---|---|---|
-| TC-REP-01 | Transaction history | ⬜ |
-| TC-REP-02 | Transaction detail | ⬜ |
+| TC-REP-01 | Transaction history | ✅ PASS |
+| TC-REP-02 | Transaction detail | ✅ PASS |
 | TC-REP-03 | Inventory report | ⬜ |
-| TC-REP-04 | Transaction report | ⬜ |
-| TC-REP-05 | Pharmacy-specific report | ⬜ |
+| TC-REP-04 | Transaction report | ✅ PASS |
+| TC-REP-05 | Pharmacy-specific report | ✅ PASS |
 
 ---
 

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { PlaceholderPanel, StatusBadge } from "@/components/ui";
 import { StatCard } from "@/components/stat-card";
@@ -17,7 +16,6 @@ function formatRupiah(value: number) {
 }
 
 export function DashboardView() {
-  const router = useRouter();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

@@ -38,12 +38,13 @@ class DashboardController extends Controller
     public function kasir(Request $request): View
     {
         $obat = Obat::query()->forUser($request->user());
+        $penjualan = Penjualan::query()->forUser($request->user());
 
         return view('kasir.dashboard', [
             'totalObat' => (clone $obat)->count(),
             'obatMenipis' => (clone $obat)->stokMenipis()->orderBy('stok')->get(),
             'obatHampirKadaluarsa' => $this->obatHampirKadaluarsa(clone $obat),
-            'riwayatTerakhir' => Penjualan::with('detail.obat')->latest('tanggal_penjualan')->take(3)->get(),
+            'riwayatTerakhir' => $penjualan->with('detail.obat')->latest('tanggal_penjualan')->take(3)->get(),
         ]);
     }
 

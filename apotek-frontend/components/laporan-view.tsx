@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   AuthUser,
   currentUser,
@@ -49,12 +49,7 @@ export function LaporanView() {
   const [selectedItem, setSelectedItem] = useState<RiwayatItem | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    currentUser().then((u) => setUser(u ?? null));
-    void loadData(1);
-  }, []);
-
-  async function loadData(page = 1) {
+  const loadData = useCallback(async (page = 1) => {
     setLoading(true);
     setError("");
     try {
@@ -73,7 +68,16 @@ export function LaporanView() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [search, tanggalMulai, tanggalSelesai]);
+
+  useEffect(() => {
+    currentUser().then((u) => setUser(u ?? null));
+    const timer = window.setTimeout(() => {
+      void loadData(1);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [loadData]);
 
   async function handleExportRangePdf() {
     setDownloading(true);

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -39,5 +40,17 @@ class Penjualan extends Model
     public function detail(): HasMany
     {
         return $this->hasMany(DetailPenjualan::class);
+    }
+
+    public function scopeForUser(Builder $query, User $user): Builder
+    {
+        if (! $user->apotek) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas(
+            'user',
+            fn (Builder $userQuery) => $userQuery->where('apotek', $user->apotek),
+        );
     }
 }

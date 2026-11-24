@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AuthUser,
   currentUser,
@@ -16,7 +16,6 @@ import {
   transaksiRiwayat,
 } from "@/lib/api";
 import { Icon } from "@/components/icon";
-import { StatusBadge } from "@/components/ui";
 
 function formatRupiah(value: number): string {
   return new Intl.NumberFormat("id-ID", {
@@ -74,41 +73,7 @@ export function TransaksiView() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successToast, setSuccessToast] = useState("");
 
-  // Load User & Initial Data
-  useEffect(() => {
-    currentUser()
-      .then((u) => {
-        setUser(u ?? null);
-      })
-      .catch(() => setUser(null));
-
-    void loadObat();
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === "riwayat") {
-      void loadRiwayat(1);
-    }
-  }, [activeTab]);
-
-  async function loadObat(query = "") {
-    setLoadingObat(true);
-    setErrorMessage("");
-    try {
-      const res = await transaksiObatList({ search: query });
-      setObatList(res.data);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : "Gagal memuat katalog obat untuk apotek ini.",
-      );
-    } finally {
-      setLoadingObat(false);
-    }
-  }
-
-  async function loadRiwayat(page = 1) {
+  const loadRiwayat = useCallback(async (page = 1) => {
     setLoadingRiwayat(true);
     setErrorMessage("");
     try {
@@ -128,6 +93,44 @@ export function TransaksiView() {
       );
     } finally {
       setLoadingRiwayat(false);
+    }
+  }, [searchRiwayat, tanggalMulai, tanggalSelesai]);
+
+  // Load User & Initial Data
+  useEffect(() => {
+    currentUser()
+      .then((u) => {
+        setUser(u ?? null);
+      })
+      .catch(() => setUser(null));
+
+    void loadObat();
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== "riwayat") return;
+
+    const timer = window.setTimeout(() => {
+      void loadRiwayat(1);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [activeTab, loadRiwayat]);
+
+  async function loadObat(query = "") {
+    setLoadingObat(true);
+    setErrorMessage("");
+    try {
+      const res = await transaksiObatList({ search: query });
+      setObatList(res.data);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat katalog obat untuk apotek ini.",
+      );
+    } finally {
+      setLoadingObat(false);
     }
   }
 
