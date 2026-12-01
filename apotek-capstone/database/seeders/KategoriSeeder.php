@@ -9,8 +9,19 @@ class KategoriSeeder extends Seeder
 {
     public function run(): void
     {
-        foreach (['Obat Bebas', 'Obat Bebas Terbatas', 'Obat Keras', 'Vitamin'] as $namaKategori) {
-            Kategori::firstOrCreate(['nama_kategori' => $namaKategori]);
+        $kategori = [
+            'Obat Bebas' => 'obat',
+            'Obat Bebas Terbatas' => 'obat',
+            'Obat Keras' => 'obat',
+            'Vitamin' => 'obat',
+            Kategori::NAMA_NON_OBAT => 'non_obat',
+        ];
+
+        foreach ($kategori as $namaKategori => $jenisKategori) {
+            Kategori::firstOrCreate(
+                ['nama_kategori' => $namaKategori],
+                ['jenis_kategori' => $jenisKategori],
+            );
         }
     }
 }

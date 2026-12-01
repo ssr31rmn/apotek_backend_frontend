@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\DetailPenjualan;
 use App\Models\Obat;
 use App\Models\Penjualan;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ApiTransaksiTest extends TestCase
@@ -23,6 +25,7 @@ class ApiTransaksiTest extends TestCase
     {
         $user = User::factory()->create(['name' => 'Admin Apotek A', 'apotek' => 'Apotek A']);
         $user->assignRole('admin_apotek_a');
+
         return $user;
     }
 
@@ -30,6 +33,7 @@ class ApiTransaksiTest extends TestCase
     {
         $user = User::factory()->create(['name' => 'Kasir Apotek A', 'apotek' => 'Apotek A']);
         $user->assignRole('kasir_apotek_a');
+
         return $user;
     }
 
@@ -37,6 +41,7 @@ class ApiTransaksiTest extends TestCase
     {
         $user = User::factory()->create(['name' => 'Admin Apotek B', 'apotek' => 'Apotek B']);
         $user->assignRole('admin_apotek_b');
+
         return $user;
     }
 
@@ -44,6 +49,7 @@ class ApiTransaksiTest extends TestCase
     {
         $user = User::factory()->create(['name' => 'Kasir Apotek B', 'apotek' => 'Apotek B']);
         $user->assignRole('kasir_apotek_b');
+
         return $user;
     }
 
@@ -51,6 +57,7 @@ class ApiTransaksiTest extends TestCase
     {
         auth('web')->logout();
         auth()->forgetGuards();
+
         return $this->actingAs($user, 'web');
     }
 
@@ -139,6 +146,131 @@ class ApiTransaksiTest extends TestCase
             ->assertJsonMissing(['kode_obat' => 'OBT-A1']);
     }
 
+    public function test_katalog_transaksi_hanya_menampilkan_produk_aktif_dan_mendukung_filter_produk(): void
+    {
+        [$obatA1, $obatA2] = $this->seedMedicines();
+        $obatA1->update(['status_aktif' => false]);
+        $obatA2->update([
+            'jenis_produk' => 'makanan',
+            'barcode' => '8991234567890',
+            'merek' => 'Merek Uji',
+        ]);
+
+        $kasir = $this->createKasirA();
+        $this->loginAs($kasir)->getJson('/api/transaksi/obat')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $obatA2->id)
+            ->assertJsonPath('data.0.jenis_produk', 'makanan')
+            ->assertJsonPath('data.0.status_aktif', true);
+
+        $this->getJson('/api/transaksi/obat?search=Merek%20Uji&jenis_produk=makanan')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.barcode', '8991234567890')
+            ->assertJsonPath('data.0.merek', 'Merek Uji');
+    }
+
+    public function test_produk_nonaktif_ditolak_saat_ditambahkan_dan_checkout(): void
+    {
+        [$obat] = $this->seedMedicines();
+        $kasir = $this->createKasirA();
+
+        $obat->update(['status_aktif' => false]);
+
+        $this->loginAs($kasir)
+            ->postJson('/api/transaksi/keranjang', ['obat_id' => $obat->id, 'jumlah' => 2])
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->postJson('/api/transaksi/checkout', [
+            'items' => [['obat_id' => $obat->id, 'jumlah' => 2]],
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Produk Paracetamol A sudah nonaktif dan tidak dapat dijual.');
+
+        $this->assertSame(20, $obat->fresh()->stok);
+        $this->assertSame(0, Penjualan::count());
+    }
+
+    public function test_checkout_mengurangi_stok_semua_jenis_produk_dalam_satu_transaksi(): void
+    {
+        [$obat, $makanan] = $this->seedMedicines();
+        $makanan->update(['jenis_produk' => 'makanan']);
+        $minuman = Obat::create([
+            'kode_obat' => 'MNM-A1',
+            'nama_obat' => 'Air Mineral A',
+            'jenis_produk' => 'minuman',
+            'apotek' => 'Apotek A',
+            'satuan' => 'Botol',
+            'harga_beli' => 1000,
+            'harga_jual' => 2000,
+            'stok' => 10,
+            'stok_minimum' => 2,
+        ]);
+        $nonObat = Obat::create([
+            'kode_obat' => 'NOB-A1',
+            'nama_obat' => 'Masker A',
+            'jenis_produk' => 'non_obat',
+            'apotek' => 'Apotek A',
+            'satuan' => 'Pcs',
+            'harga_beli' => 2000,
+            'harga_jual' => 3000,
+            'stok' => 10,
+            'stok_minimum' => 2,
+        ]);
+        $kasir = $this->createKasirA();
+
+        $response = $this->loginAs($kasir)->postJson('/api/transaksi/checkout', [
+            'items' => [
+                ['obat_id' => $obat->id, 'jumlah' => 2],
+                ['obat_id' => $makanan->id, 'jumlah' => 3],
+                ['obat_id' => $minuman->id, 'jumlah' => 1],
+                ['obat_id' => $nonObat->id, 'jumlah' => 1],
+            ],
+        ]);
+        $response->assertCreated()
+            ->assertJsonCount(4, 'data.items');
+
+        $this->getJson('/api/transaksi/riwayat')
+            ->assertOk()
+            ->assertJsonFragment(['nama_produk' => 'Amoxicillin A'])
+            ->assertJsonFragment(['nama_produk' => 'Paracetamol A'])
+            ->assertJsonFragment(['nama_produk' => 'Air Mineral A'])
+            ->assertJsonFragment(['nama_produk' => 'Masker A']);
+
+        $this->assertSame(18, $obat->fresh()->stok);
+        $this->assertSame(12, $makanan->fresh()->stok);
+        $this->assertSame(9, $minuman->fresh()->stok);
+        $this->assertSame(9, $nonObat->fresh()->stok);
+        $this->assertDatabaseHas('detail_penjualan', [
+            'obat_id' => $obat->id,
+            'nama_produk' => 'Paracetamol A',
+            'kode_produk' => 'OBT-A1',
+            'satuan' => 'Strip',
+        ]);
+        $this->assertDatabaseHas('detail_penjualan', [
+            'obat_id' => $makanan->id,
+            'nama_produk' => 'Amoxicillin A',
+            'kode_produk' => 'OBT-A2',
+            'satuan' => 'Strip',
+        ]);
+        $this->assertDatabaseHas('detail_penjualan', [
+            'obat_id' => $minuman->id,
+            'nama_produk' => 'Air Mineral A',
+            'kode_produk' => 'MNM-A1',
+            'satuan' => 'Botol',
+        ]);
+        $this->assertDatabaseHas('detail_penjualan', [
+            'obat_id' => $nonObat->id,
+            'nama_produk' => 'Masker A',
+            'kode_produk' => 'NOB-A1',
+            'satuan' => 'Pcs',
+        ]);
+        $this->assertSame(1, Penjualan::count());
+    }
+
     public function test_checkout_berhasil_untuk_semua_role_dan_mengurangi_stok(): void
     {
         [$obatA1, $obatA2, $obatB1] = $this->seedMedicines();
@@ -178,6 +310,52 @@ class ApiTransaksiTest extends TestCase
         $this->assertSame(4, Penjualan::count());
     }
 
+    public function test_checkout_menyimpan_snapshot_dan_riwayat_menggunakan_fallback_untuk_data_lama(): void
+    {
+        [$obat] = $this->seedMedicines();
+        $kasir = $this->createKasirA();
+
+        $response = $this->loginAs($kasir)->postJson('/api/transaksi/checkout', [
+            'items' => [['obat_id' => $obat->id, 'jumlah' => 1]],
+        ]);
+        $response->assertCreated()
+            ->assertJsonPath('data.items.0.nama_obat', 'Paracetamol A')
+            ->assertJsonPath('data.items.0.kode_obat', 'OBT-A1')
+            ->assertJsonPath('data.items.0.nama_produk', 'Paracetamol A')
+            ->assertJsonPath('data.items.0.kode_produk', 'OBT-A1');
+
+        $penjualanId = $response->json('data.id');
+        $detail = DetailPenjualan::where('penjualan_id', $penjualanId)->firstOrFail();
+        $this->assertSame('Paracetamol A', $detail->nama_produk);
+        $this->assertSame('OBT-A1', $detail->kode_produk);
+        $this->assertSame('Strip', $detail->satuan);
+
+        $obat->update([
+            'nama_obat' => 'Nama produk baru',
+            'kode_obat' => 'OBT-RENAMED',
+            'satuan' => 'Box',
+        ]);
+        $obat->delete();
+
+        $this->loginAs($kasir)->getJson('/api/transaksi/riwayat/'.$penjualanId)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.nama_obat', 'Paracetamol A')
+            ->assertJsonPath('data.items.0.kode_obat', 'OBT-A1')
+            ->assertJsonPath('data.items.0.satuan', 'Strip');
+
+        $detail->update([
+            'nama_produk' => null,
+            'kode_produk' => null,
+            'satuan' => null,
+        ]);
+
+        $this->loginAs($kasir)->getJson('/api/transaksi/riwayat/'.$penjualanId)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.nama_obat', 'Nama produk baru')
+            ->assertJsonPath('data.items.0.kode_obat', 'OBT-RENAMED')
+            ->assertJsonPath('data.items.0.satuan', 'Box');
+    }
+
     public function test_checkout_gagal_jika_stok_tidak_cukup(): void
     {
         [$obatA1] = $this->seedMedicines();
@@ -196,6 +374,25 @@ class ApiTransaksiTest extends TestCase
 
         $this->assertSame(20, $obatA1->fresh()->stok);
         $this->assertSame(0, Penjualan::count());
+    }
+
+    public function test_checkout_tidak_mengembalikan_detail_exception_internal(): void
+    {
+        [$obat] = $this->seedMedicines();
+        $kasir = $this->createKasirA();
+        DB::partialMock()
+            ->shouldReceive('transaction')
+            ->once()
+            ->andThrow(new \RuntimeException('private database detail'));
+
+        $this->loginAs($kasir)
+            ->postJson('/api/transaksi/checkout', [
+                'items' => [['obat_id' => $obat->id, 'jumlah' => 1]],
+            ])
+            ->assertStatus(500)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Terjadi kesalahan saat memproses transaksi. Silakan coba kembali.')
+            ->assertDontSee('private database detail');
     }
 
     public function test_user_tidak_dapat_checkout_obat_dari_apotek_lain(): void

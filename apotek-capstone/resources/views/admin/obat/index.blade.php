@@ -14,7 +14,7 @@
 <div class="rounded-xl border border-slate-200 bg-white">
     <div class="border-b border-slate-200 p-5">
         <form method="GET" action="{{ route('obat.index') }}" class="space-y-3">
-            <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari kode, nama, atau kategori..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+            <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari kode, nama, barcode, merek, atau kategori..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
             <div class="flex flex-nowrap items-end gap-3 overflow-x-auto pb-1">
                 <label class="block min-w-[220px] flex-1"><span class="mb-1 block text-xs font-medium text-slate-500">Urutkan</span><select name="sort_option" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
                         <option value="kode|asc" @selected($sort==='kode' && $direction==='asc' )>Kode Obat (naik)</option>
@@ -25,6 +25,12 @@
                         <option value="harga_jual|desc" @selected($sort==='harga_jual' && $direction==='desc' )>Harga Jual (tertinggi)</option>
                         <option value="stok|asc" @selected($sort==='stok' && $direction==='asc' )>Stok (terendah)</option>
                         <option value="stok|desc" @selected($sort==='stok' && $direction==='desc' )>Stok (tertinggi)</option>
+                    </select></label>
+                <label class="block min-w-[180px] flex-1"><span class="mb-1 block text-xs font-medium text-slate-500">Jenis Produk</span><select name="jenis_produk" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+                        <option value="">Semua Jenis</option>@foreach (['obat' => 'Obat', 'makanan' => 'Makanan', 'minuman' => 'Minuman', 'non_obat' => 'Non-Obat'] as $value => $label)<option value="{{ $value }}" @selected(request('jenis_produk') === $value)>{{ $label }}</option>@endforeach
+                    </select></label>
+                <label class="block min-w-[160px] flex-1"><span class="mb-1 block text-xs font-medium text-slate-500">Status</span><select name="status_aktif" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+                        <option value="">Semua Status</option><option value="1" @selected(request('status_aktif') === '1')>Aktif</option><option value="0" @selected(request('status_aktif') === '0')>Nonaktif</option>
                     </select></label>
                 <label class="block min-w-[220px] flex-1"><span class="mb-1 block text-xs font-medium text-slate-500">Kategori</span><select name="kategori_id" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
                         <option value="">Semua Kategori</option>@foreach ($kategori as $item)<option value="{{ $item->id_kategori }}" @selected((string) request('kategori_id')===(string) $item->id_kategori)>{{ $item->nama_kategori }}</option>@endforeach
@@ -41,16 +47,19 @@
     </div>
 
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[900px] text-left text-sm">
+        <table class="w-full min-w-[1200px] text-left text-sm">
             <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
                 <tr>
                     <th class="px-5 py-3">Kode</th>
-                    <th class="px-5 py-3">Nama Obat</th>
+                    <th class="px-5 py-3">Nama Produk</th>
+                    <th class="px-5 py-3">Jenis</th>
+                    <th class="px-5 py-3">Barcode / Merek</th>
                     <th class="px-5 py-3">Apotek</th>
                     <th class="px-5 py-3">Kategori</th>
                     <th class="px-5 py-3">Satuan</th>
                     <th class="px-5 py-3 text-right">Harga Jual</th>
                     <th class="px-5 py-3 text-right">Stok</th>
+                    <th class="px-5 py-3">Status</th>
                     <th class="px-5 py-3 text-right">Aksi</th>
                 </tr>
             </thead>
@@ -59,11 +68,14 @@
                 <tr class="hover:bg-slate-50">
                     <td class="px-5 py-3 font-medium text-slate-900">{{ $item->kode_obat }}</td>
                     <td class="px-5 py-3">{{ $item->nama_obat }}</td>
+                    <td class="px-5 py-3">{{ ucwords(str_replace('_', ' ', $item->jenis_produk)) }}</td>
+                    <td class="px-5 py-3"><span>{{ $item->barcode ?: '-' }}</span><span class="block text-xs text-slate-500">{{ $item->merek ?: '-' }}</span></td>
                     <td class="px-5 py-3">{{ $item->apotek ?: '-' }}</td>
                     <td class="px-5 py-3">{{ $item->kategoriRelasi?->nama_kategori ?: ($item->kategori ?: '-') }}</td>
                     <td class="px-5 py-3">{{ $item->satuan }}</td>
                     <td class="px-5 py-3 text-right">Rp {{ number_format($item->harga_jual, 0, ',', '.') }}</td>
                     <td class="px-5 py-3 text-right"><span @class(['font-medium text-red-600'=> $item->stok <= $item->stok_minimum])>{{ number_format($item->stok) }} {{ $item->satuan }}</span></td>
+                    <td class="px-5 py-3"><span @class(['rounded-full px-2 py-1 text-xs font-semibold' => true, 'bg-emerald-50 text-emerald-700' => $item->status_aktif, 'bg-slate-100 text-slate-600' => ! $item->status_aktif])>{{ $item->status_aktif ? 'Aktif' : 'Nonaktif' }}</span></td>
                     <td class="px-5 py-3 text-right">
                         <div class="flex justify-end gap-3">
                             <a href="{{ route('obat.show', $item) }}" class="font-medium text-slate-600 hover:text-slate-900">Detail</a>
@@ -80,7 +92,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="8" class="px-5 py-8 text-center text-slate-500">Belum ada data obat.</td>
+                    <td colspan="11" class="px-5 py-8 text-center text-slate-500">Belum ada data produk.</td>
                 </tr>
                 @endforelse
             </tbody>

@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ValidatesCategoryData;
 use App\Http\Controllers\Controller;
 use App\Models\Kategori;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\Validator;
 
 class KategoriController extends Controller
 {
+    use ValidatesCategoryData;
+
     public function index(): JsonResponse
     {
         return response()->json([
@@ -25,11 +26,17 @@ class KategoriController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $this->validatedData($request);
-        if ($validated instanceof JsonResponse) {
-            return $validated;
+        $validator = $this->categoryValidator($request);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data kategori tidak valid.',
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
+        $validated = $validator->validated();
+        $validated['jenis_kategori'] ??= 'obat';
         $kategori = Kategori::create($validated);
 
         return response()->json([
@@ -41,11 +48,17 @@ class KategoriController extends Controller
 
     public function update(Request $request, Kategori $kategori): JsonResponse
     {
-        $validated = $this->validatedData($request, $kategori);
-        if ($validated instanceof JsonResponse) {
-            return $validated;
+        $validator = $this->categoryValidator($request, $kategori);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data kategori tidak valid.',
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
+        $validated = $validator->validated();
+        $validated['jenis_kategori'] ??= $kategori->jenis_kategori;
         $kategori->update($validated);
 
         return response()->json([
@@ -57,10 +70,10 @@ class KategoriController extends Controller
 
     public function destroy(Kategori $kategori): JsonResponse
     {
-        if ($kategori->obat()->exists()) {
+        if ($kategori->obat()->withTrashed()->exists()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Kategori yang masih digunakan obat tidak dapat dihapus.',
+                'message' => 'Kategori yang masih digunakan produk tidak dapat dihapus.',
                 'errors' => [],
             ], 409);
         }
@@ -75,35 +88,16 @@ class KategoriController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function validatedData(Request $request, ?Kategori $kategori = null): array|JsonResponse
-    {
-        $validator = Validator::make($request->all(), [
-            'nama_kategori' => [
-                'required',
-                'string',
-                'max:50',
-                Rule::unique('kategori', 'nama_kategori')->ignore($kategori?->id_kategori, 'id_kategori'),
-            ],
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Data kategori tidak valid.',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        return $validator->validated();
-    }
-
-    /** @return array<string, mixed> */
     private function kategoriData(Kategori $kategori): array
     {
+        $produkCount = $kategori->obat_count ?? $kategori->obat()->count();
+
         return [
             'id_kategori' => $kategori->id_kategori,
             'nama_kategori' => $kategori->nama_kategori,
-            'obat_count' => $kategori->obat_count ?? $kategori->obat()->count(),
+            'jenis_kategori' => $kategori->jenis_kategori,
+            'produk_count' => $produkCount,
+            'obat_count' => $produkCount,
         ];
     }
 }

@@ -5,20 +5,25 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\User;
 
 class Obat extends Model
 {
     use HasFactory, SoftDeletes;
+
+    public const JENIS_PRODUK = ['obat', 'makanan', 'minuman', 'non_obat'];
 
     protected $table = 'obat';
 
     protected $fillable = [
         'kode_obat',
         'nama_obat',
+        'jenis_produk',
+        'barcode',
+        'merek',
+        'status_aktif',
         'apotek',
         'kategori_id',
         'satuan',
@@ -37,6 +42,7 @@ class Obat extends Model
             'harga_jual' => 'decimal:2',
             'stok' => 'integer',
             'stok_minimum' => 'integer',
+            'status_aktif' => 'boolean',
             'tanggal_kadaluarsa' => 'date',
         ];
     }
@@ -56,14 +62,30 @@ class Obat extends Model
         return $query->whereColumn('stok', '<=', 'stok_minimum');
     }
 
+    public function scopeJenisProduk(Builder $query, ?string $jenisProduk): Builder
+    {
+        return $query->when($jenisProduk !== null && $jenisProduk !== '', fn (Builder $query) => $query->where('jenis_produk', $jenisProduk));
+    }
+
+    public function scopeSearch(Builder $query, string $search): Builder
+    {
+        $search = trim($search);
+
+        if ($search === '') {
+            return $query;
+        }
+
+        return $query->where(function (Builder $query) use ($search) {
+            $query->where('kode_obat', 'like', "%{$search}%")
+                ->orWhere('nama_obat', 'like', "%{$search}%")
+                ->orWhere('barcode', 'like', "%{$search}%")
+                ->orWhere('merek', 'like', "%{$search}%")
+                ->orWhereHas('kategoriRelasi', fn (Builder $query) => $query->where('nama_kategori', 'like', "%{$search}%"));
+        });
+    }
+
     public function scopeForUser(Builder $query, User $user): Builder
     {
-        return $query->where(function (Builder $query) use ($user) {
-            $query->where($query->getModel()->getTable() . '.apotek', $user->apotek);
-
-            if ($user->isAdmin()) {
-                $query->orWhereNull($query->getModel()->getTable() . '.apotek');
-            }
-        });
+        return $query->where($query->getModel()->getTable().'.apotek', $user->apotek);
     }
 }

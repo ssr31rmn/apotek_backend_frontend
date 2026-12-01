@@ -2,7 +2,7 @@
 
 @section('title', 'Keranjang')
 @section('header', 'Keranjang')
-@section('subheader', 'Periksa daftar obat sebelum menyelesaikan transaksi')
+@section('subheader', 'Periksa daftar produk sebelum menyelesaikan transaksi')
 
 @section('content')
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -12,12 +12,12 @@
             </span>
             <div>
                 <p class="text-sm font-semibold text-slate-900">{{ $jumlahItem }} item dipilih</p>
-                <p class="text-xs text-slate-500">{{ $items->count() }} jenis obat</p>
+                <p class="text-xs text-slate-500">{{ $items->count() }} jenis produk</p>
             </div>
         </div>
         <a href="{{ route('kasir.transaksi') }}" class="btn-ghost">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5"/></svg>
-            Tambah Obat
+            Tambah Produk
         </a>
     </div>
 
@@ -25,8 +25,8 @@
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="cart-title">
             <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
                 <div>
-                    <h2 id="cart-title" class="text-base font-semibold text-slate-900">Daftar Obat</h2>
-                    <p class="mt-0.5 text-sm text-slate-500">Rincian obat pada transaksi ini</p>
+                    <h2 id="cart-title" class="text-base font-semibold text-slate-900">Daftar Produk</h2>
+                    <p class="mt-0.5 text-sm text-slate-500">Rincian produk pada transaksi ini</p>
                 </div>
                 @if ($items->isNotEmpty())
                     <span class="badge-success">{{ $items->count() }} jenis</span>
@@ -39,10 +39,10 @@
                         <svg class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13 5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                     </span>
                     <p class="mt-4 font-semibold text-slate-800">Keranjang masih kosong</p>
-                    <p class="mt-1 text-sm text-slate-500">Belum ada obat pada transaksi ini.</p>
+                    <p class="mt-1 text-sm text-slate-500">Belum ada produk pada transaksi ini.</p>
                     <a href="{{ route('kasir.transaksi') }}" class="btn-primary mt-5">
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5"/></svg>
-                        Pilih Obat
+                        Pilih Produk
                     </a>
                 </div>
             @else
@@ -56,6 +56,12 @@
                                 <div class="min-w-0">
                                     <p class="truncate font-semibold text-slate-900">{{ $item['obat']->nama_obat }}</p>
                                     <p class="mt-0.5 text-xs text-slate-500">{{ $item['obat']->kode_obat }} <span class="px-1">·</span> Rp {{ number_format($item['harga_cents'] / 100, 0, ',', '.') }} / {{ $item['obat']->satuan }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        {{ ['obat' => 'Obat', 'makanan' => 'Makanan', 'minuman' => 'Minuman', 'non_obat' => 'Non-Obat'][$item['obat']->jenis_produk] ?? 'Produk' }}
+                                        @unless ($item['obat']->status_aktif)
+                                            <span class="ml-1 font-semibold text-red-600">· Nonaktif, tidak dapat dijual</span>
+                                        @endunless
+                                    </p>
                                 </div>
                             </div>
                             <div class="col-start-2 row-start-1 text-right sm:col-auto sm:row-auto sm:text-left">
@@ -87,7 +93,7 @@
                 <div class="rounded-xl bg-slate-50 p-4">
                     <dl class="space-y-3 text-sm">
                         <div class="flex justify-between">
-                            <dt class="text-slate-500">Jenis obat</dt>
+                            <dt class="text-slate-500">Jenis produk</dt>
                             <dd class="font-medium text-slate-800">{{ $items->count() }}</dd>
                         </div>
                         <div class="flex justify-between">
@@ -104,7 +110,7 @@
 
                 <form method="POST" action="{{ route('kasir.checkout') }}" class="mt-5">
                     @csrf
-                    <button type="submit" class="btn-primary w-full py-3" @disabled($items->isEmpty())>
+                    <button type="submit" class="btn-primary w-full py-3" @disabled($items->isEmpty() || $items->contains(fn ($item) => ! $item['obat']->status_aktif))>
                         Proses Pembayaran
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-7-7 7 7-7 7"/></svg>
                     </button>

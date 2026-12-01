@@ -52,23 +52,88 @@ class ObatTest extends TestCase
         $this->assertSoftDeleted('obat', ['id' => $obat->id]);
     }
 
-    public function test_data_obat_lama_tanpa_apotek_dapat_dilengkapi_saat_edit(): void
+    public function test_web_dapat_menambahkan_produk_non_obat_dengan_field_baru(): void
+    {
+        $admin = User::factory()->create()->assignRole('admin_apotek_a');
+        $kategori = Kategori::where('jenis_kategori', 'non_obat')->firstOrFail();
+
+        $this->actingAs($admin)->post(route('obat.store'), [
+            'kode_obat' => 'DRINK001',
+            'nama_obat' => 'Air Mineral',
+            'jenis_produk' => 'minuman',
+            'barcode' => '8992000000001',
+            'merek' => 'Mata Air',
+            'status_aktif' => '1',
+            'kategori_id' => $kategori->id_kategori,
+            'satuan' => 'Botol',
+            'harga_beli' => 2000,
+            'harga_jual' => 3000,
+            'stok' => 24,
+            'stok_minimum' => 5,
+        ])->assertRedirect(route('obat.index'));
+
+        $this->assertDatabaseHas('obat', [
+            'kode_obat' => 'DRINK001',
+            'jenis_produk' => 'minuman',
+            'barcode' => '8992000000001',
+            'merek' => 'Mata Air',
+            'status_aktif' => true,
+            'apotek' => 'Apotek A',
+        ]);
+    }
+
+    public function test_form_web_mendukung_field_produk_dan_filter_jenis_serta_status(): void
+    {
+        $admin = User::factory()->create()->assignRole('admin_apotek_a');
+        $kategori = Kategori::create([
+            'nama_kategori' => 'Minuman',
+            'jenis_kategori' => 'non_obat',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('obat.create'))
+            ->assertOk()
+            ->assertSee('Jenis Produk')
+            ->assertSee('Barcode')
+            ->assertSee('Merek')
+            ->assertSee('Produk aktif dan dapat dipilih untuk transaksi');
+
+        $this->actingAs($admin)->post(route('obat.store'), [
+            'kode_obat' => 'MINUM001',
+            'nama_obat' => 'Teh Botol Nonaktif',
+            'jenis_produk' => 'minuman',
+            'barcode' => '8991000000001',
+            'merek' => 'Teh Kita',
+            'status_aktif' => '0',
+            'kategori_id' => $kategori->id_kategori,
+            'satuan' => 'Botol',
+            'harga_beli' => 3000,
+            'harga_jual' => 5000,
+            'stok' => 10,
+            'stok_minimum' => 2,
+        ])->assertRedirect(route('obat.index'));
+
+        $this->assertDatabaseHas('obat', [
+            'kode_obat' => 'MINUM001',
+            'status_aktif' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('obat.index', ['jenis_produk' => 'minuman', 'status_aktif' => '0']))
+            ->assertOk()
+            ->assertSee('Teh Botol Nonaktif');
+    }
+
+    public function test_produk_tanpa_apotek_tidak_dapat_diakses_admin_cabang(): void
     {
         $admin = User::factory()->create()->assignRole('admin_apotek_b');
         $admin->update(['apotek' => 'Apotek B']);
         $obat = Obat::create(['kode_obat' => 'OBT002', 'nama_obat' => 'Obat Lama', 'satuan' => 'Strip']);
 
-        $this->actingAs($admin)->put(route('obat.update', $obat), [
-            'kode_obat' => $obat->kode_obat,
-            'nama_obat' => $obat->nama_obat,
-            'satuan' => $obat->satuan,
-            'harga_beli' => 1000,
-            'harga_jual' => 1500,
-            'stok' => 1,
-            'stok_minimum' => 1,
-        ])->assertRedirect(route('obat.index'));
+        $this->actingAs($admin)->get(route('obat.show', $obat))->assertNotFound();
+        $this->actingAs($admin)->put(route('obat.update', $obat), ['nama_obat' => 'Diubah'])->assertNotFound();
 
-        $this->assertDatabaseHas('obat', ['id' => $obat->id, 'apotek' => 'Apotek B']);
+        $this->assertDatabaseHas('obat', ['id' => $obat->id, 'apotek' => null, 'nama_obat' => 'Obat Lama']);
     }
 
     public function test_kasir_dapat_melihat_tetapi_tidak_dapat_mengelola_obat(): void

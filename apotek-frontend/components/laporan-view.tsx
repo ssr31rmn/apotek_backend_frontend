@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  AuthUser,
-  currentUser,
   downloadPdfFile,
   RiwayatItem,
   RiwayatResponse,
@@ -11,6 +9,7 @@ import {
   transaksiPdfUrl,
   transaksiRiwayat,
 } from "@/lib/api";
+import { useAuthUser } from "@/components/auth-context";
 import { Icon } from "@/components/icon";
 
 function formatRupiah(value: number): string {
@@ -22,7 +21,7 @@ function formatRupiah(value: number): string {
 }
 
 export function LaporanView() {
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const user = useAuthUser();
   const [tanggalMulai, setTanggalMulai] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 30);
@@ -71,7 +70,6 @@ export function LaporanView() {
   }, [search, tanggalMulai, tanggalSelesai]);
 
   useEffect(() => {
-    currentUser().then((u) => setUser(u ?? null));
     const timer = window.setTimeout(() => {
       void loadData(1);
     }, 0);
@@ -92,6 +90,18 @@ export function LaporanView() {
       setError(err instanceof Error ? err.message : "Gagal mengunduh PDF.");
     } finally {
       setDownloading(false);
+    }
+  }
+
+  async function handleDownloadReceipt(item: RiwayatItem) {
+    setError("");
+    try {
+      await downloadPdfFile(
+        transaksiPdfUrl(item.id),
+        `struk-${item.no_faktur}.pdf`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengunduh PDF.");
     }
   }
 
@@ -179,7 +189,7 @@ export function LaporanView() {
             <span className="text-sm font-semibold text-slate-500">item</span>
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Kuantitas obat terakumulasi
+            Kuantitas produk terakumulasi
           </p>
         </div>
       </div>
@@ -303,10 +313,7 @@ export function LaporanView() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            const url = transaksiPdfUrl(item.id);
-                            void downloadPdfFile(url, `struk-${item.no_faktur}.pdf`);
-                          }}
+                          onClick={() => void handleDownloadReceipt(item)}
                           className="rounded-lg bg-teal-50 border border-teal-200 px-2 py-1 text-xs font-bold text-teal-800 hover:bg-teal-100"
                           title="Unduh Struk PDF"
                         >
@@ -403,7 +410,7 @@ export function LaporanView() {
                 {selectedItem.rincian.map((r) => (
                   <div key={r.id} className="p-3 flex justify-between items-center">
                     <div>
-                      <p className="font-bold text-slate-900">{r.nama_obat}</p>
+                      <p className="font-bold text-slate-900">{r.nama_produk ?? r.nama_obat}</p>
                       <p className="text-[11px] text-slate-500">
                         {r.jumlah} {r.satuan} &times; {formatRupiah(r.harga_jual)}
                       </p>
@@ -421,10 +428,7 @@ export function LaporanView() {
             <div className="mt-5 flex gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  const url = transaksiPdfUrl(selectedItem.id);
-                  void downloadPdfFile(url, `struk-${selectedItem.no_faktur}.pdf`);
-                }}
+                onClick={() => void handleDownloadReceipt(selectedItem)}
                 className="flex-1 h-10 rounded-xl bg-teal-700 text-xs font-bold text-white hover:bg-teal-800 transition"
               >
                 Unduh PDF

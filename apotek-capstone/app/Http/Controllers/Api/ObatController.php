@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ValidatesProductData;
 use App\Http\Controllers\Controller;
 use App\Models\Kategori;
 use App\Models\Obat;
@@ -10,6 +11,8 @@ use Illuminate\Http\Request;
 
 class ObatController extends Controller
 {
+    use ValidatesProductData;
+
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()?->can('obat.lihat'), 403);
@@ -21,6 +24,9 @@ class ObatController extends Controller
             'kategori' => 'kategori.nama_kategori',
             'satuan' => 'satuan',
             'harga_jual' => 'harga_jual',
+            'barcode' => 'barcode',
+            'merek' => 'merek',
+            'jenis_produk' => 'jenis_produk',
         ];
         $sortOption = $request->string('sort_option')->toString();
         $sort = $request->string('sort_by')->toString() ?: $request->string('sort')->toString();
@@ -36,23 +42,17 @@ class ObatController extends Controller
         $obat = Obat::query()
             ->forUser($request->user())
             ->with('kategoriRelasi')
+            ->when($request->filled('jenis_produk'), fn ($query) => $query->jenisProduk($request->string('jenis_produk')->toString()))
+            ->when($request->has('status_aktif'), fn ($query) => $query->where('status_aktif', $request->boolean('status_aktif')))
             ->when($request->filled('kategori_id'), fn($query) => $query->where('obat.kategori_id', $request->integer('kategori_id')))
             ->when($request->filled('satuan'), fn($query) => $query->where('satuan', $request->string('satuan')->toString()))
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = $request->string('search')->trim();
-
-                $query->where(function ($query) use ($search) {
-                    $query->where('kode_obat', 'like', "%{$search}%")
-                        ->orWhere('nama_obat', 'like', "%{$search}%")
-                        ->orWhereHas('kategoriRelasi', fn($query) => $query->where('nama_kategori', 'like', "%{$search}%"));
-                });
-            })
+            ->when($request->filled('search'), fn ($query) => $query->search($request->string('search')->toString()))
             ->when($sort === 'kategori', fn($query) => $query->leftJoin('kategori', 'obat.kategori_id', '=', 'kategori.id_kategori')->select('obat.*'))
             ->orderBy($sortableColumns[$sort], $direction)
             ->paginate(10)
             ->withQueryString();
 
-        $kategori = Kategori::query()->orderBy('nama_kategori')->get(['id_kategori', 'nama_kategori']);
+        $kategori = Kategori::query()->orderBy('nama_kategori')->get(['id_kategori', 'nama_kategori', 'jenis_kategori']);
         $satuan = Obat::query()
             ->forUser($request->user())
             ->whereNotNull('satuan')
@@ -152,22 +152,7 @@ class ObatController extends Controller
 
     private function validatedData(Request $request, ?Obat $obat = null): array
     {
-        $data = $request->validate([
-            'kode_obat' => ['required', 'string', 'max:20', 'unique:obat,kode_obat,' . ($obat?->id ?? 'NULL') . ',id'],
-            'nama_obat' => ['required', 'string', 'max:255'],
-            'kategori_id' => ['nullable', 'integer', 'exists:kategori,id_kategori'],
-            'satuan' => ['required', 'string', 'max:20'],
-            'harga_beli' => ['required', 'numeric', 'min:0'],
-            'harga_jual' => ['required', 'numeric', 'min:0'],
-            'stok' => ['required', 'integer', 'min:0'],
-            'stok_minimum' => ['required', 'integer', 'min:0'],
-            'tanggal_kadaluarsa' => ['nullable', 'date'],
-            'keterangan' => ['nullable', 'string'],
-        ]);
-
-        $data['apotek'] = $request->user()->apotek;
-
-        return $data;
+        return $this->validatedProductData($request, $obat);
     }
 
     /** @return array<string, mixed> */
@@ -177,10 +162,15 @@ class ObatController extends Controller
             'id' => $obat->id,
             'kode_obat' => $obat->kode_obat,
             'nama_obat' => $obat->nama_obat,
+            'jenis_produk' => $obat->jenis_produk,
+            'barcode' => $obat->barcode,
+            'merek' => $obat->merek,
+            'status_aktif' => $obat->status_aktif,
             'apotek' => $obat->apotek,
             'kategori' => $obat->kategoriRelasi ? [
                 'id' => $obat->kategoriRelasi->id_kategori,
                 'nama' => $obat->kategoriRelasi->nama_kategori,
+                'jenis_kategori' => $obat->kategoriRelasi->jenis_kategori,
             ] : null,
             'satuan' => $obat->satuan,
             'harga_beli' => $obat->harga_beli,

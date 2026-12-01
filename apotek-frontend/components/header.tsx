@@ -1,31 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
-import { AuthUser, currentUser, logout } from "@/lib/api";
+import { ApiError, AuthUser, logout } from "@/lib/api";
 
 type HeaderProps = {
   onMenuClick: () => void;
+  user: AuthUser;
 };
 
-export function Header({ onMenuClick }: HeaderProps) {
+export function Header({ onMenuClick, user }: HeaderProps) {
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
-
-  useEffect(() => {
-    currentUser()
-      .then((value) => setUser(value ?? null))
-      .catch(() => setUser(null));
-  }, []);
+  const [logoutError, setLogoutError] = useState("");
 
   async function handleLogout() {
+    setLogoutError("");
     setLoggingOut(true);
     try {
       await logout();
-      router.push("/login");
+      router.replace("/login");
       router.refresh();
+    } catch (error) {
+      setLogoutError(
+        error instanceof ApiError || error instanceof Error
+          ? error.message
+          : "Gagal keluar. Silakan coba lagi.",
+      );
     } finally {
       setLoggingOut(false);
     }
@@ -49,6 +51,11 @@ export function Header({ onMenuClick }: HeaderProps) {
         </div>
       </div>
       <div className="flex items-center gap-3">
+        {logoutError && (
+          <p className="max-w-48 text-xs text-red-700" role="alert">
+            {logoutError}
+          </p>
+        )}
         <button
           className="relative rounded-xl p-2.5 text-slate-500 hover:bg-slate-100"
           aria-label="Notifikasi"
@@ -59,13 +66,11 @@ export function Header({ onMenuClick }: HeaderProps) {
         <div className="hidden h-8 w-px bg-slate-200 sm:block" />
         <div className="flex items-center gap-3">
           <div className="hidden text-right sm:block">
-            <p className="text-sm font-semibold text-slate-900">
-              {user?.name ?? "Memuat user..."}
-            </p>
-            <p className="text-xs text-slate-500">{user?.apotek ?? ""}</p>
+            <p className="text-sm font-semibold text-slate-900">{user.name}</p>
+            <p className="text-xs text-slate-500">{user.apotek ?? ""}</p>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-800">
-            {user?.name?.slice(0, 2).toUpperCase() ?? ".."}
+            {user.name.slice(0, 2).toUpperCase()}
           </div>
           <button
             type="button"

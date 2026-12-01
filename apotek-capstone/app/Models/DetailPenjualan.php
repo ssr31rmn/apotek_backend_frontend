@@ -15,6 +15,9 @@ class DetailPenjualan extends Model
         'jumlah',
         'harga_jual',
         'subtotal',
+        'nama_produk',
+        'kode_produk',
+        'satuan',
     ];
 
     protected function casts(): array
@@ -34,5 +37,20 @@ class DetailPenjualan extends Model
     public function obat(): BelongsTo
     {
         return $this->belongsTo(Obat::class)->withTrashed();
+    }
+
+    public function namaProduk(): string
+    {
+        return $this->nama_produk ?: ($this->obat?->nama_obat ?? '-');
+    }
+
+    public function kodeProduk(): string
+    {
+        return $this->kode_produk ?: ($this->obat?->kode_obat ?? '-');
+    }
+
+    public function satuanProduk(): string
+    {
+        return $this->satuan ?: ($this->obat?->satuan ?? '');
     }
 }
