@@ -1,5 +1,18 @@
-const laravelUrl =
-  process.env.NEXT_PUBLIC_LARAVEL_URL ?? "http://localhost:8000";
+function getLaravelUrl() {
+  if (process.env.NEXT_PUBLIC_LARAVEL_URL) {
+    return process.env.NEXT_PUBLIC_LARAVEL_URL;
+  }
+
+  if (typeof window === "undefined") {
+    return "http://localhost:8000";
+  }
+
+  const url = new URL(window.location.origin);
+  url.port = "8000";
+  return url.origin;
+}
+
+const laravelUrl = getLaravelUrl();
 
 export type AuthUser = {
   id: number;
@@ -16,8 +29,16 @@ export type Obat = {
   id: number;
   kode_obat: string;
   nama_obat: string;
+  jenis_produk: JenisProduk;
+  barcode: string | null;
+  merek: string | null;
+  status_aktif: boolean;
   apotek: string | null;
-  kategori: { id: number; nama: string } | null;
+  kategori: {
+    id: number;
+    nama: string;
+    jenis_kategori: JenisKategori;
+  } | null;
   satuan: string;
   harga_beli: string;
   harga_jual: string;
@@ -27,6 +48,8 @@ export type Obat = {
   keterangan: string | null;
 };
 
+export type JenisProduk = "obat" | "makanan" | "minuman" | "non_obat";
+
 export type ObatMeta = {
   current_page: number;
   per_page: number;
@@ -35,16 +58,24 @@ export type ObatMeta = {
   from: number | null;
   to: number | null;
   filters: {
-    kategori: { id_kategori: number; nama_kategori: string }[];
+    kategori: {
+      id_kategori: number;
+      nama_kategori: string;
+      jenis_kategori: JenisKategori;
+    }[];
     satuan: string[];
   };
   sort: string;
   direction: "asc" | "desc";
 };
 
+export type JenisKategori = "obat" | "non_obat";
+
 export type Kategori = {
   id_kategori: number;
   nama_kategori: string;
+  jenis_kategori: "obat" | "non_obat";
+  produk_count: number;
   obat_count: number;
 };
 
@@ -162,6 +193,8 @@ export async function obatList(params: {
   search?: string;
   kategoriId?: string;
   satuan?: string;
+  jenisProduk?: JenisProduk;
+  statusAktif?: boolean;
   sort?: string;
   direction?: "asc" | "desc";
   page?: number;
@@ -170,6 +203,9 @@ export async function obatList(params: {
   if (params.search) query.set("search", params.search);
   if (params.kategoriId) query.set("kategori_id", params.kategoriId);
   if (params.satuan) query.set("satuan", params.satuan);
+  if (params.jenisProduk) query.set("jenis_produk", params.jenisProduk);
+  if (params.statusAktif !== undefined)
+    query.set("status_aktif", String(params.statusAktif));
   if (params.sort) query.set("sort_by", params.sort);
   if (params.direction) query.set("direction", params.direction);
   if (params.page) query.set("page", String(params.page));
@@ -181,6 +217,10 @@ export async function obatList(params: {
 export type ObatInput = {
   kode_obat: string;
   nama_obat: string;
+  jenis_produk: JenisProduk;
+  barcode: string | null;
+  merek: string | null;
+  status_aktif: boolean;
   kategori_id: number | null;
   satuan: string;
   harga_beli: number;
@@ -221,18 +261,28 @@ export async function kategoriList() {
   return response.data ?? [];
 }
 
-export async function kategoriCreate(nama_kategori: string) {
+export async function kategoriCreate(
+  nama_kategori: string,
+  jenis_kategori: JenisKategori = "obat",
+) {
   const response = await request<Kategori>("/api/kategori", {
     method: "POST",
-    body: JSON.stringify({ nama_kategori }),
+    body: JSON.stringify({ nama_kategori, jenis_kategori }),
   });
   return response.data;
 }
 
-export async function kategoriUpdate(id: number, nama_kategori: string) {
+export async function kategoriUpdate(
+  id: number,
+  nama_kategori: string,
+  jenis_kategori?: JenisKategori,
+) {
   const response = await request<Kategori>(`/api/kategori/${id}`, {
     method: "PUT",
-    body: JSON.stringify({ nama_kategori }),
+    body: JSON.stringify({
+      nama_kategori,
+      ...(jenis_kategori ? { jenis_kategori } : {}),
+    }),
   });
   return response.data;
 }
@@ -243,25 +293,59 @@ export async function kategoriDelete(id: number) {
 
 export type DashboardData = {
   stats: {
+    total_produk: number;
     total_obat: number;
     stok_menipis: number;
+    produk_kedaluwarsa_3_bulan: number;
+    produk_per_jenis: Record<JenisProduk, number>;
+    stok_minimum_per_jenis: Record<JenisProduk, number>;
     transaksi_hari_ini: number;
     penjualan_hari_ini: number;
   };
   perlu_perhatian: {
-    obat_menipis: {
+    produk_menipis: {
       id: number;
       kode_obat: string;
       nama_obat: string;
+      kode_produk: string;
+      nama_produk: string;
+      jenis_produk: JenisProduk;
       stok: number;
       stok_minimum: number;
       satuan: string;
       status: "habis" | "menipis";
     }[];
+    obat_menipis: {
+      id: number;
+      kode_obat: string;
+      nama_obat: string;
+      kode_produk: string;
+      nama_produk: string;
+      jenis_produk: JenisProduk;
+      stok: number;
+      stok_minimum: number;
+      satuan: string;
+      status: "habis" | "menipis";
+    }[];
+    produk_kedaluwarsa: {
+      id: number;
+      kode_obat: string;
+      nama_obat: string;
+      kode_produk: string;
+      nama_produk: string;
+      jenis_produk: JenisProduk;
+      tanggal_kadaluarsa: string | null;
+      satuan: string;
+      stok: number;
+      is_expired: boolean;
+    }[];
     obat_kedaluwarsa: {
       id: number;
       kode_obat: string;
       nama_obat: string;
+      kode_produk: string;
+      nama_produk: string;
+      jenis_produk: JenisProduk;
       tanggal_kadaluarsa: string | null;
       satuan: string;
       stok: number;
@@ -287,8 +371,16 @@ export type TransaksiObat = {
   id: number;
   kode_obat: string;
   nama_obat: string;
+  jenis_produk: JenisProduk;
+  barcode: string | null;
+  merek: string | null;
+  status_aktif: boolean;
   apotek: string | null;
-  kategori: { id: number; nama: string } | null;
+  kategori: {
+    id: number;
+    nama: string;
+    jenis_kategori: JenisKategori;
+  } | null;
   satuan: string;
   harga_jual: number;
   stok: number;
@@ -350,6 +442,7 @@ export type RiwayatItem = {
     id: number;
     obat_id: number;
     nama_obat: string;
+    nama_produk?: string;
     satuan: string;
     jumlah: number;
     harga_jual: number;
@@ -375,10 +468,12 @@ export type RiwayatResponse = {
 export async function transaksiObatList(params?: {
   search?: string;
   kategoriId?: string | number;
+  jenisProduk?: JenisProduk;
 }) {
   const query = new URLSearchParams();
   if (params?.search) query.set("search", params.search);
   if (params?.kategoriId) query.set("kategori_id", String(params.kategoriId));
+  if (params?.jenisProduk) query.set("jenis_produk", params.jenisProduk);
 
   const response = await request<TransaksiObat[]>(
     `/api/transaksi/obat${query.toString() ? `?${query.toString()}` : ""}`,

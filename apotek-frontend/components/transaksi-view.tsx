@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuthUser } from "@/components/auth-context";
 import {
-  AuthUser,
-  currentUser,
   downloadPdfFile,
+  JenisProduk,
   RiwayatItem,
   RiwayatResponse,
   TransaksiItem,
@@ -17,6 +17,21 @@ import {
 } from "@/lib/api";
 import { Icon } from "@/components/icon";
 
+const jenisProdukOptions: { value: JenisProduk; label: string }[] = [
+  { value: "obat", label: "Obat" },
+  { value: "makanan", label: "Makanan" },
+  { value: "minuman", label: "Minuman" },
+  { value: "non_obat", label: "Non-Obat" },
+];
+
+function labelJenisProduk(jenisProduk: JenisProduk): string {
+  return jenisProdukOptions.find((option) => option.value === jenisProduk)?.label ?? "Produk";
+}
+
+function isJenisProduk(value: string): value is JenisProduk {
+  return jenisProdukOptions.some((option) => option.value === value);
+}
+
 function formatRupiah(value: number): string {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -27,12 +42,13 @@ function formatRupiah(value: number): string {
 
 export function TransaksiView() {
   const [activeTab, setActiveTab] = useState<"pos" | "riwayat">("pos");
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const user = useAuthUser();
 
   // POS State
   const [obatList, setObatList] = useState<TransaksiObat[]>([]);
   const [loadingObat, setLoadingObat] = useState(true);
   const [searchObat, setSearchObat] = useState("");
+  const [selectedJenisProduk, setSelectedJenisProduk] = useState<"all" | JenisProduk>("all");
   const [selectedKategori, setSelectedKategori] = useState<string>("all");
   const [cart, setCart] = useState<TransaksiItem[]>([]);
   const [namaPelanggan, setNamaPelanggan] = useState("");
@@ -68,10 +84,31 @@ export function TransaksiView() {
   const [detailModalItem, setDetailModalItem] = useState<RiwayatItem | null>(null);
   const [downloadingPdfId, setDownloadingPdfId] = useState<number | null>(null);
   const [downloadingReport, setDownloadingReport] = useState(false);
-
-  // Notification / Alert
   const [errorMessage, setErrorMessage] = useState("");
   const [successToast, setSuccessToast] = useState("");
+
+  const loadObat = useCallback(
+    async (query = "", jenisProduk: "all" | JenisProduk = "all") => {
+      setLoadingObat(true);
+      setErrorMessage("");
+      try {
+        const res = await transaksiObatList({
+          search: query,
+          jenisProduk: jenisProduk === "all" ? undefined : jenisProduk,
+        });
+        setObatList(res.data);
+      } catch (err) {
+        setErrorMessage(
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat katalog produk untuk apotek ini.",
+        );
+      } finally {
+        setLoadingObat(false);
+      }
+    },
+    [],
+  );
 
   const loadRiwayat = useCallback(async (page = 1) => {
     setLoadingRiwayat(true);
@@ -98,14 +135,12 @@ export function TransaksiView() {
 
   // Load User & Initial Data
   useEffect(() => {
-    currentUser()
-      .then((u) => {
-        setUser(u ?? null);
-      })
-      .catch(() => setUser(null));
+    const timer = window.setTimeout(() => {
+      void loadObat();
+    }, 0);
 
-    void loadObat();
-  }, []);
+    return () => window.clearTimeout(timer);
+  }, [loadObat]);
 
   useEffect(() => {
     if (activeTab !== "riwayat") return;
@@ -117,28 +152,17 @@ export function TransaksiView() {
     return () => window.clearTimeout(timer);
   }, [activeTab, loadRiwayat]);
 
-  async function loadObat(query = "") {
-    setLoadingObat(true);
-    setErrorMessage("");
-    try {
-      const res = await transaksiObatList({ search: query });
-      setObatList(res.data);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : "Gagal memuat katalog obat untuk apotek ini.",
-      );
-    } finally {
-      setLoadingObat(false);
-    }
-  }
-
   // Handle Search Obat with debounce feel
   function handleSearchObat(e: React.ChangeEvent<HTMLInputElement>) {
     const val = e.target.value;
     setSearchObat(val);
-    void loadObat(val);
+    void loadObat(val, selectedJenisProduk);
+  }
+
+  function handleJenisProdukChange(value: "all" | JenisProduk) {
+    setSelectedJenisProduk(value);
+    setSelectedKategori("all");
+    void loadObat(searchObat, value);
   }
 
   // Categories list
@@ -347,7 +371,7 @@ export function TransaksiView() {
       setUangBayar("");
 
       // Reload obat list to get fresh updated stock
-      void loadObat(searchObat);
+      void loadObat(searchObat, selectedJenisProduk);
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Terjadi kesalahan saat memproses checkout.",
@@ -494,7 +518,7 @@ export function TransaksiView() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Pilih Obat ({filteredObatList.length})
+                    Pilih Produk ({filteredObatList.length})
                   </h2>
                   <p className="text-xs text-slate-500">
                     Katalog khusus cabang {user?.apotek ?? ""}
@@ -508,10 +532,34 @@ export function TransaksiView() {
                     type="search"
                     value={searchObat}
                     onChange={handleSearchObat}
-                    placeholder="Cari nama atau kode obat..."
+                    placeholder="Cari nama, kode, barcode, atau merek..."
                     className="h-10 w-full rounded-xl border border-slate-300 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-100"
                   />
                 </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
+                <label htmlFor="filter-jenis-produk" className="text-xs font-semibold text-slate-600">
+                  Jenis produk
+                </label>
+                <select
+                  id="filter-jenis-produk"
+                  value={selectedJenisProduk}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === "all" || isJenisProduk(value)) {
+                      handleJenisProdukChange(value);
+                    }
+                  }}
+                  className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700 focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-100"
+                >
+                  <option value="all">Semua jenis</option>
+                  {jenisProdukOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Category Pills */}
@@ -550,7 +598,7 @@ export function TransaksiView() {
             {loadingObat ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-500">
                 <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
-                <p className="mt-3 text-sm font-semibold">Memuat daftar obat {user?.apotek}...</p>
+                <p className="mt-3 text-sm font-semibold">Memuat daftar produk {user?.apotek}...</p>
               </div>
             ) : filteredObatList.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
@@ -558,12 +606,12 @@ export function TransaksiView() {
                   <Icon name="medicine" size={24} />
                 </div>
                 <h3 className="mt-3 text-sm font-bold text-slate-800">
-                  Tidak ada obat ditemukan
+                  Tidak ada produk ditemukan
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
                   {searchObat
                     ? `Tidak ada hasil untuk kata kunci "${searchObat}".`
-                    : `Belum ada obat yang terdaftar untuk cabang ${user?.apotek ?? ""}.`}
+                    : `Belum ada produk yang terdaftar untuk cabang ${user?.apotek ?? ""}.`}
                 </p>
               </div>
             ) : (
@@ -588,9 +636,19 @@ export function TransaksiView() {
                           <span className="font-mono text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                             {obat.kode_obat}
                           </span>
+                          <span className="rounded-md bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                            {labelJenisProduk(obat.jenis_produk)}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
                           {obat.kategori?.nama && (
                             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                               {obat.kategori.nama}
+                            </span>
+                          )}
+                          {obat.merek && (
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">
+                              {obat.merek}
                             </span>
                           )}
                         </div>
@@ -664,7 +722,7 @@ export function TransaksiView() {
                       Keranjang Kasir
                     </h2>
                     <p className="text-[11px] text-slate-500">
-                      {totalItemCount} total item ({cart.length} jenis obat)
+                      {totalItemCount} total item ({cart.length} jenis produk)
                     </p>
                   </div>
                 </div>
@@ -689,7 +747,7 @@ export function TransaksiView() {
                     Keranjang masih kosong
                   </p>
                   <p className="mt-1 text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-                    Pilih obat dari katalog di sebelah kiri untuk memulai transaksi penjualan.
+                    Pilih produk dari katalog di sebelah kiri untuk memulai transaksi penjualan.
                   </p>
                 </div>
               ) : (
@@ -703,6 +761,9 @@ export function TransaksiView() {
                         <p className="truncate text-sm font-bold text-slate-900">
                           {item.obat.nama_obat}
                         </p>
+                        <span className="text-[10px] font-semibold text-teal-800">
+                          {labelJenisProduk(item.obat.jenis_produk)}
+                        </span>
                         <p className="text-xs text-slate-500">
                           {formatRupiah(item.obat.harga_jual)} / {item.obat.satuan}
                         </p>
@@ -1320,7 +1381,7 @@ export function TransaksiView() {
               {/* Items Table */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  Daftar Obat Dibeli ({detailModalItem.rincian.length})
+                  Daftar Produk Dibeli ({detailModalItem.rincian.length})
                 </h4>
                 <div className="rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100 text-xs">
                   {detailModalItem.rincian.map((item) => (

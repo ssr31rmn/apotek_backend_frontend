@@ -1,7 +1,7 @@
 # Task Board — Sistem Inventaris & Kasir Apotek
 
 **Acuan:** Implementation Plan Capstone Project - Kelompok 1
-**Terakhir diperbarui:** 25 September 2026 (setelah merge `CRUD_Obat`, `feature/crud-user`, dan `feature/kasir` ke `development`)
+**Terakhir diperbarui:** 30 November 2026 (Testing Tahap 8 Produk)
 
 ---
 
@@ -278,6 +278,22 @@ Sudah dikerjakan tetapi tidak ada di daftar task Implementation Plan.
 | W12-12 | Demo Script | Pieter + Roman | | 🗂️ BACKLOG | |
 | W12-13 | Final Presentation Rehearsal | All | | 🗂️ BACKLOG | |
 | W12-14 | Final Project Archive | Alexander | | 🗂️ BACKLOG | |
+
+---
+
+## Pengembangan CRUD Produk — Branch `data-produk`
+
+| Item | Status | Catatan |
+|---|---|---|
+| Keputusan MVP dan ruang lingkup | ✅ DONE | Tetap menggunakan tabel/API lama; jenis produk dan kelompok kategori mengikuti `TASKS_PRODUK.md` |
+| Baseline CRUD obat dan kategori | ✅ DONE | 23 tests passed, 181 assertions; PHPUnit memakai SQLite `:memory:` |
+| Pemetaan kontrak dan dependensi lama | ✅ DONE | Route, field, relasi, permission, dan scoping apotek dicatat di `TASKS_PRODUK.md` |
+| Snapshot data baseline | ✅ DONE | JSON, consistent read pada MySQL lokal; obat 19, kategori 10, penjualan 12, pembelian 2; file tidak masuk repository |
+| Migration skema produk | ✅ DONE | Tiga migration diterapkan pada MySQL lokal; 80 backend tests lulus (497 assertions) |
+| Model, API, dan backend CRUD produk | ✅ DONE | Validasi jenis/kategori, pencarian barcode/merek, snapshot transaksi; 86 tests passed (552 assertions) |
+| Kategori, Manajemen Produk, Kasir, Dashboard, Laporan, dan Testing Produk | 🔄 IN PROGRESS | Implementasi Tahap 4–8 selesai; backend 107 tests lulus (704 assertions), frontend lint/type-check/build lulus; menunggu review anggota lain sebelum DONE |
+
+> Belum ditemukan file changelog sprint terpisah; hasil baseline dicatat pada `TASKS_PRODUK.md`.
 
 ---
 

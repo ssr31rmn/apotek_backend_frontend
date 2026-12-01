@@ -1,9 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useAuthUser } from "@/components/auth-context";
 import {
-  AuthUser,
-  currentUser,
+  JenisKategori,
   Kategori,
   kategoriCreate,
   kategoriDelete,
@@ -14,8 +14,9 @@ import { StatusBadge } from "@/components/ui";
 
 export function KategoriManager() {
   const [items, setItems] = useState<Kategori[]>([]);
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const user = useAuthUser();
   const [name, setName] = useState("");
+  const [jenisKategori, setJenisKategori] = useState<JenisKategori>("obat");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -23,12 +24,15 @@ export function KategoriManager() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const isKasir =
-    user?.role?.startsWith("kasir") ||
-    user?.roles?.some((r) => r.startsWith("kasir"));
-  const canManage = user
-    ? (user.permissions?.includes("kategori.kelola") ?? !isKasir)
-    : true;
+  const canManage = user?.permissions.includes("kategori.kelola") === true;
+  const existingNonObatCategory = items.find(
+    (item) =>
+      item.jenis_kategori === "non_obat",
+  );
+  const duplicateNonObatCategory =
+    jenisKategori === "non_obat" &&
+    existingNonObatCategory !== undefined &&
+    editingId !== existingNonObatCategory.id_kategori;
 
   async function loadCategories() {
     try {
@@ -47,14 +51,13 @@ export function KategoriManager() {
 
   useEffect(() => {
     void Promise.resolve().then(() => loadCategories());
-    currentUser()
-      .then((u) => setUser(u ?? null))
-      .catch(() => setUser(null));
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const cleanName = name.trim();
+    if (duplicateNonObatCategory) return;
+
+    const cleanName = jenisKategori === "non_obat" ? "Non-Obat" : name.trim();
     if (!cleanName) return;
 
     setSaving(true);
@@ -62,13 +65,14 @@ export function KategoriManager() {
     setSuccess("");
     try {
       if (editingId) {
-        await kategoriUpdate(editingId, cleanName);
+        await kategoriUpdate(editingId, cleanName, jenisKategori);
         setSuccess("Kategori berhasil diperbarui.");
       } else {
-        await kategoriCreate(cleanName);
+        await kategoriCreate(cleanName, jenisKategori);
         setSuccess("Kategori berhasil ditambahkan.");
       }
       setName("");
+      setJenisKategori("obat");
       setEditingId(null);
       await loadCategories();
     } catch (requestError) {
@@ -106,6 +110,7 @@ export function KategoriManager() {
   function startEdit(item: Kategori) {
     setEditingId(item.id_kategori);
     setName(item.nama_kategori);
+    setJenisKategori(item.jenis_kategori);
     setError("");
     setSuccess("");
   }
@@ -113,6 +118,18 @@ export function KategoriManager() {
   function cancelEdit() {
     setEditingId(null);
     setName("");
+    setJenisKategori("obat");
+  }
+
+  function handleCategoryTypeChange(value: JenisKategori) {
+    setJenisKategori(value);
+    setError("");
+    setSuccess("");
+    if (value === "non_obat") {
+      setName("Non-Obat");
+    } else if (name.trim().toLowerCase() === "non-obat") {
+      setName("");
+    }
   }
 
   return (
@@ -124,30 +141,48 @@ export function KategoriManager() {
               {editingId ? "Ubah kategori" : "Tambah kategori"}
             </h2>
             <p className="text-sm text-slate-500">
-              Gunakan nama yang singkat dan mudah dikenali saat memilih obat.
+              Kelompokkan kategori untuk membedakan obat dan produk non-obat.
             </p>
           </div>
           <form
             onSubmit={handleSubmit}
             className="mt-5 flex flex-col gap-3 sm:flex-row"
           >
+            <label>
+              <span className="sr-only">Kelompok kategori</span>
+              <select
+                value={jenisKategori}
+                onChange={(event) =>
+                  handleCategoryTypeChange(
+                    event.target.value === "non_obat" ? "non_obat" : "obat",
+                  )
+                }
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm text-slate-900 focus:border-teal-600 focus:ring-4 focus:ring-teal-100 sm:w-40"
+              >
+                <option value="obat">Obat</option>
+                <option value="non_obat">Non-Obat</option>
+              </select>
+            </label>
             <label className="flex-1">
               <span className="sr-only">Nama kategori</span>
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
+                disabled={jenisKategori === "non_obat"}
                 maxLength={50}
                 required
                 placeholder="Contoh: Obat Bebas"
-                className="h-12 w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100"
+                className="h-12 w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100 disabled:bg-slate-100 disabled:text-slate-500"
               />
             </label>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || duplicateNonObatCategory}
               className="h-12 rounded-xl bg-teal-700 px-5 text-sm font-bold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
-              {saving
+              {duplicateNonObatCategory
+                ? "Kategori sudah tersedia"
+                : saving
                 ? "Menyimpan..."
                 : editingId
                   ? "Simpan perubahan"
@@ -163,6 +198,15 @@ export function KategoriManager() {
               </button>
             )}
           </form>
+          {duplicateNonObatCategory && (
+            <p
+              className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              role="status"
+            >
+              Kategori Non-Obat sudah tersedia. Gunakan kategori tersebut saat
+              menambahkan produk non-obat.
+            </p>
+          )}
           {error && (
             <p
               className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
@@ -195,12 +239,13 @@ export function KategoriManager() {
           <StatusBadge label="Data Laravel" tone="success" />
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-5 py-3 sm:px-6">ID</th>
                 <th className="px-5 py-3 sm:px-6">Nama kategori</th>
-                <th className="px-5 py-3 text-right sm:px-6">Jumlah obat</th>
+                <th className="px-5 py-3 sm:px-6">Kelompok</th>
+                <th className="px-5 py-3 text-right sm:px-6">Jumlah produk</th>
                 {canManage && <th className="px-5 py-3 text-right sm:px-6">Aksi</th>}
               </tr>
             </thead>
@@ -213,8 +258,11 @@ export function KategoriManager() {
                   <td className="px-5 py-4 font-semibold text-slate-900 sm:px-6">
                     {item.nama_kategori}
                   </td>
+                  <td className="px-5 py-4 text-slate-600 sm:px-6">
+                    {item.jenis_kategori === "obat" ? "Obat" : "Non-Obat"}
+                  </td>
                   <td className="px-5 py-4 text-right text-slate-600 sm:px-6">
-                    {item.obat_count} obat
+                    {item.produk_count} produk
                   </td>
                   {canManage && (
                     <td className="px-5 py-4 text-right sm:px-6">
@@ -244,7 +292,7 @@ export function KategoriManager() {
               {!loading && items.length === 0 && (
                 <tr>
                   <td
-                    colSpan={canManage ? 4 : 3}
+                    colSpan={canManage ? 5 : 4}
                     className="px-5 py-14 text-center text-slate-500"
                   >
                     Belum ada kategori.

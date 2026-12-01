@@ -59,6 +59,15 @@ class UserController extends Controller
         $data = $this->validated($request, $user);
         $data['apotek'] = $request->user()->apotek;
         $role = $this->namaRole($data['jabatan'], $data['apotek']);
+
+        if (
+            $user->isAdmin()
+            && str_starts_with($role, 'kasir_')
+            && User::query()->where('apotek', $user->apotek)->role(self::ROLE_ADMIN)->count() <= 1
+        ) {
+            return back()->withInput()->with('error', 'Admin terakhir apotek tidak dapat diturunkan perannya.');
+        }
+
         unset($data['jabatan']);
 
         if (blank($data['password'] ?? null)) {
@@ -79,8 +88,11 @@ class UserController extends Controller
             return back()->with('error', 'Akun yang sedang digunakan tidak dapat dihapus.');
         }
 
-        if ($user->isAdmin() && User::role(self::ROLE_ADMIN)->count() <= 1) {
-            return back()->with('error', 'Admin terakhir tidak dapat dihapus.');
+        if (
+            $user->isAdmin()
+            && User::query()->where('apotek', $request->user()->apotek)->role(self::ROLE_ADMIN)->count() <= 1
+        ) {
+            return back()->with('error', 'Admin terakhir apotek tidak dapat dihapus.');
         }
 
         $user->delete();

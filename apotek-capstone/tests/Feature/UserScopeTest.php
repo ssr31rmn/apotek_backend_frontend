@@ -69,4 +69,24 @@ class UserScopeTest extends TestCase
             'apotek' => 'Apotek A',
         ]);
     }
+
+    public function test_admin_terakhir_di_cabang_tidak_dapat_diturunkan_perannya(): void
+    {
+        $adminA = User::where('email', 'admin.a@apotek.test')->firstOrFail();
+
+        $this->actingAs($adminA)
+            ->from(route('admin.user.edit', $adminA))
+            ->put(route('admin.user.update', $adminA), [
+                'name' => $adminA->name,
+                'alamat' => $adminA->alamat,
+                'kontak' => $adminA->kontak,
+                'email' => $adminA->email,
+                'apotek' => 'Apotek A',
+                'jabatan' => 'kasir',
+            ])
+            ->assertRedirect(route('admin.user.edit', $adminA))
+            ->assertSessionHas('error', 'Admin terakhir apotek tidak dapat diturunkan perannya.');
+
+        $this->assertTrue($adminA->fresh()->isAdmin());
+    }
 }

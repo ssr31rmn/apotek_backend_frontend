@@ -28,7 +28,7 @@
             <table>
                 <thead>
                     <tr>
-                        <th>Nama obat</th>
+                        <th>Nama produk</th>
                         <th class="right">Jumlah</th>
                         <th class="right">Harga satuan</th>
                         <th class="right">Subtotal</th>
@@ -37,13 +37,13 @@
                 <tbody>
                     @forelse ($transaksi->detail as $item)
                         <tr>
-                            <td>{{ $item->obat->nama_obat }}</td>
-                            <td class="right">{{ $item->jumlah }} {{ $item->obat->satuan }}</td>
+                            <td>{{ $item->namaProduk() }}</td>
+                            <td class="right">{{ $item->jumlah }} {{ $item->satuanProduk() }}</td>
                             <td class="right">Rp {{ number_format($item->harga_jual, 0, ',', '.') }}</td>
                             <td class="right">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4">Tidak ada rincian obat.</td></tr>
+                        <tr><td colspan="4">Tidak ada rincian produk.</td></tr>
                     @endforelse
                 </tbody>
                 <tfoot>

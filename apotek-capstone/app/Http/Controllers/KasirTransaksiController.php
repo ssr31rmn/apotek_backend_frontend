@@ -8,12 +8,13 @@ use App\Models\Penjualan;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Support\Collection;
-use Illuminate\View\View;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class KasirTransaksiController extends Controller
 {
@@ -21,18 +22,30 @@ class KasirTransaksiController extends Controller
     {
         $user = $this->validatedUser($request);
         $search = trim((string) $request->query('q', ''));
+        $validated = $request->validate([
+            'jenis_produk' => ['nullable', Rule::in(Obat::JENIS_PRODUK)],
+        ]);
+        $jenisProduk = $validated['jenis_produk'] ?? null;
         $cart = $this->cartForUser($request, $user);
         $items = $this->cartItems($cart, $user);
 
         return view('kasir.transaksi.index', [
             'obat' => Obat::query()
                 ->forUser($user)
-                ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
-                    ->where('nama_obat', 'like', "%{$search}%")
-                    ->orWhere('kode_obat', 'like', "%{$search}%")))
+                ->with('kategoriRelasi')
+                ->where('status_aktif', true)
+                ->when($search !== '', fn ($query) => $query->search($search))
+                ->when($jenisProduk, fn ($query) => $query->jenisProduk($jenisProduk))
                 ->orderBy('nama_obat')
                 ->get(),
             'search' => $search,
+            'jenisProduk' => $jenisProduk,
+            'jenisProdukOptions' => [
+                'obat' => 'Obat',
+                'makanan' => 'Makanan',
+                'minuman' => 'Minuman',
+                'non_obat' => 'Non-Obat',
+            ],
             'jumlahKeranjang' => array_sum($cart),
             'jumlahPerObat' => $cart,
             'items' => $items,
@@ -61,11 +74,15 @@ class KasirTransaksiController extends Controller
         ]);
 
         $obat = Obat::query()->forUser($user)->findOrFail($data['obat_id']);
+        if (! $obat->status_aktif) {
+            return back()->with('error', "Produk {$obat->nama_obat} sedang nonaktif dan tidak dapat dijual.");
+        }
+
         $cart = $this->cartForUser($request, $user);
         $quantity = ($cart[$obat->id] ?? 0) + ($data['jumlah'] ?? 1);
 
         if ($quantity > 9999) {
-            return back()->with('error', 'Jumlah obat dalam keranjang tidak boleh melebihi 9999.');
+            return back()->with('error', 'Jumlah produk dalam keranjang tidak boleh melebihi 9999.');
         }
 
         if ($obat->stok < $quantity) {
@@ -87,7 +104,7 @@ class KasirTransaksiController extends Controller
         unset($cart[$obat->id]);
         $request->session()->put('kasir.cart', $cart);
 
-        return back()->with('success', 'Obat dihapus dari keranjang.');
+        return back()->with('success', 'Produk dihapus dari keranjang.');
     }
 
     public function checkout(Request $request): RedirectResponse
@@ -119,9 +136,21 @@ class KasirTransaksiController extends Controller
                 $totalCents = 0;
                 foreach ($cart as $obatId => $jumlah) {
                     $obat = $obatList->get($obatId);
-                    if (! $obat || $obat->stok < $jumlah) {
+                    if (! $obat) {
                         throw ValidationException::withMessages([
-                            'keranjang' => 'Stok salah satu obat berubah atau tidak mencukupi. Periksa kembali keranjang.',
+                            'keranjang' => 'Salah satu produk tidak lagi tersedia di apotek ini. Periksa kembali keranjang.',
+                        ]);
+                    }
+
+                    if (! $obat->status_aktif) {
+                        throw ValidationException::withMessages([
+                            'keranjang' => "Produk {$obat->nama_obat} sudah nonaktif dan tidak dapat dijual.",
+                        ]);
+                    }
+
+                    if ($obat->stok < $jumlah) {
+                        throw ValidationException::withMessages([
+                            'keranjang' => "Stok produk {$obat->nama_obat} berubah atau tidak mencukupi. Periksa kembali keranjang.",
                         ]);
                     }
 
@@ -145,6 +174,9 @@ class KasirTransaksiController extends Controller
                         'jumlah' => $jumlah,
                         'harga_jual' => $obat->harga_jual,
                         'subtotal' => $this->fromCents($unitCents * $jumlah),
+                        'nama_produk' => $obat->nama_obat,
+                        'kode_produk' => $obat->kode_obat,
+                        'satuan' => $obat->satuan,
                     ]);
 
                     $obat->decrement('stok', $jumlah);
@@ -162,7 +194,6 @@ class KasirTransaksiController extends Controller
         }
     }
 
-    /** @return User */
     private function validatedUser(Request $request): User
     {
         $user = $request->user();

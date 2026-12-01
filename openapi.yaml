@@ -1,0 +1,606 @@
+openapi: 3.1.0
+info:
+  title: Apotek Management API
+  version: 1.0.0
+  description: |
+    OpenAPI specification for the current Laravel API authentication and inventory endpoints.
+
+    Authentication uses Laravel Sanctum SPA cookies, not bearer tokens. Before login
+    or any state-changing request, fetch `/sanctum/csrf-cookie`, retain the cookies,
+    URL-decode the `XSRF-TOKEN` cookie, then send it in `X-XSRF-TOKEN`. Keep cookies
+    enabled in the API client. The session cookie name may differ by deployment.
+
+    Product endpoints currently use the legacy `/api/obat` path and `kode_obat` /
+    `nama_obat` fields. Product-type fields such as `jenis_produk`, `barcode`, and
+    `merek` are not yet part of the backend contract.
+  contact:
+    name: Project maintainers
+servers:
+  - url: http://localhost:8000
+    description: Local Laravel development server
+  - url: https://{host}
+    description: Staging or production host; configure an approved host before use
+    variables:
+      host:
+        default: apotek.example.test
+        description: Replace with the deployed Laravel API host
+tags:
+  - name: Authentication
+    description: Session login and current-user operations
+  - name: Products
+    description: Legacy inventory endpoints for medicine/product records
+paths:
+  /sanctum/csrf-cookie:
+    get:
+      tags: [Authentication]
+      operationId: getCsrfCookie
+      summary: Initialize the Sanctum SPA CSRF cookie
+      description: |
+        Call before login and before each state-changing request. Preserve the
+        returned cookies and send the decoded `XSRF-TOKEN` value as
+        `X-XSRF-TOKEN`. This endpoint is provided by Sanctum, not `routes/api.php`.
+      responses:
+        "204":
+          description: CSRF cookie initialized; cookies are set on the response
+        "200":
+          description: CSRF cookie initialized; framework versions may return an empty response
+  /api/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      summary: Log in using a session cookie
+      description: |
+        Login is rate-limited to five failed attempts per email and client IP.
+        A successful login regenerates the session while preserving the CSRF token.
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: admin@apotek.test
+                password:
+                  type: string
+                  format: password
+                  example: change-me
+                remember:
+                  type: boolean
+                  default: false
+      responses:
+        "200":
+          description: Login succeeded
+          headers:
+            Set-Cookie:
+              description: Session cookie for subsequent requests
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserEnvelope"
+        "401":
+          description: Email or password is incorrect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Account does not have a valid pharmacy role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "429":
+          description: Too many login attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/user:
+    get:
+      tags: [Authentication]
+      operationId: getCurrentUser
+      summary: Get the authenticated user
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Current user details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: End the current session
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Logout succeeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NullDataEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/obat:
+    get:
+      tags: [Products]
+      operationId: listProducts
+      summary: List products visible to the authenticated user's pharmacy
+      description: |
+        Requires permission `obat.lihat`. Search currently matches product code,
+        product name, and category name. Results are scoped by the user's pharmacy.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          description: Search product code, name, or category
+          schema:
+            type: string
+        - name: kategori_id
+          in: query
+          description: Filter by category primary key
+          schema:
+            type: integer
+            minimum: 1
+        - name: satuan
+          in: query
+          description: Filter by unit
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: sort_by
+          in: query
+          description: Sort key
+          schema:
+            type: string
+            enum: [kode, nama, stok, kategori, satuan, harga_jual]
+            default: kode
+        - name: direction
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - name: sort_option
+          in: query
+          description: Legacy alternative in the form `sort|direction`
+          deprecated: true
+          schema:
+            type: string
+            example: nama|asc
+      responses:
+        "200":
+          description: Paginated product list and available filters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Products]
+      operationId: createProduct
+      summary: Create a product for the authenticated user's pharmacy
+      description: Requires permission `obat.kelola`. The pharmacy is assigned from the authenticated user, not from the request body. Product codes are currently unique globally.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Product created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+  /api/obat/{obat}:
+    parameters:
+      - name: obat
+        in: path
+        required: true
+        description: Product database ID
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Products]
+      operationId: getProduct
+      summary: Get a product by ID
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Products]
+      operationId: updateProduct
+      summary: Replace editable product fields
+      description: Requires permission `obat.kelola`. The product must belong to the authenticated user's pharmacy.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "200":
+          description: Product updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+    delete:
+      tags: [Products]
+      operationId: deleteProduct
+      summary: Soft-delete a product
+      description: Requires permission `obat.kelola`. The product must belong to the authenticated user's pharmacy.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Product soft-deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NullDataEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: laravel_session
+      description: |
+        Laravel Sanctum SPA session cookie. The cookie name may be configured
+        differently in the deployed environment. Preserve cookies between calls.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: URL-decoded value of the `XSRF-TOKEN` cookie obtained from `/sanctum/csrf-cookie`.
+  responses:
+    Unauthenticated:
+      description: Authentication is required or the session has expired
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Forbidden:
+      description: The authenticated user lacks the required permission
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    NotFound:
+      description: The product does not exist or is outside the user's pharmacy
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+  schemas:
+    ApiError:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          const: false
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    ValidationError:
+      type: object
+      required: [success, message, errors]
+      properties:
+        success:
+          type: boolean
+          const: false
+        message:
+          type: string
+          example: Data tidak valid.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    AuthUser:
+      type: object
+      required: [id, name, email, role, roles, apotek, apotek_id, permissions]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: [string, "null"]
+          example: admin_apotek_a
+        roles:
+          type: array
+          items:
+            type: string
+        apotek:
+          type: [string, "null"]
+          example: Apotek A
+        apotek_id:
+          type: [integer, "null"]
+          description: Currently null because the database does not have an apotek_id column.
+        permissions:
+          type: array
+          items:
+            type: string
+    UserEnvelope:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [user]
+          properties:
+            user:
+              $ref: "#/components/schemas/AuthUser"
+    Category:
+      type: object
+      required: [id_kategori, nama_kategori]
+      properties:
+        id_kategori:
+          type: integer
+        nama_kategori:
+          type: string
+    Product:
+      type: object
+      required:
+        - id
+        - kode_obat
+        - nama_obat
+        - apotek
+        - kategori
+        - satuan
+        - harga_beli
+        - harga_jual
+        - stok
+        - stok_minimum
+        - tanggal_kadaluarsa
+        - keterangan
+      properties:
+        id:
+          type: integer
+        kode_obat:
+          type: string
+        nama_obat:
+          type: string
+        apotek:
+          type: [string, "null"]
+        kategori:
+          oneOf:
+            - $ref: "#/components/schemas/CategorySummary"
+            - type: "null"
+        satuan:
+          type: string
+        harga_beli:
+          type: string
+          description: Decimal value serialized as a string by Laravel.
+          example: "3500.00"
+        harga_jual:
+          type: string
+          description: Decimal value serialized as a string by Laravel.
+          example: "5000.00"
+        stok:
+          type: integer
+        stok_minimum:
+          type: integer
+        tanggal_kadaluarsa:
+          type: [string, "null"]
+          format: date
+        keterangan:
+          type: [string, "null"]
+    CategorySummary:
+      type: object
+      required: [id, nama]
+      properties:
+        id:
+          type: integer
+        nama:
+          type: string
+    ProductInput:
+      type: object
+      required:
+        - kode_obat
+        - nama_obat
+        - satuan
+        - harga_beli
+        - harga_jual
+        - stok
+        - stok_minimum
+      properties:
+        kode_obat:
+          type: string
+          maxLength: 20
+          description: Must currently be unique globally.
+          example: OBT001
+        nama_obat:
+          type: string
+          maxLength: 255
+          example: Paracetamol 500 mg
+        kategori_id:
+          type: [integer, "null"]
+          minimum: 1
+        satuan:
+          type: string
+          maxLength: 20
+          example: Strip
+        harga_beli:
+          type: number
+          minimum: 0
+          example: 3500
+        harga_jual:
+          type: number
+          minimum: 0
+          example: 5000
+        stok:
+          type: integer
+          minimum: 0
+        stok_minimum:
+          type: integer
+          minimum: 0
+        tanggal_kadaluarsa:
+          type: [string, "null"]
+          format: date
+        keterangan:
+          type: [string, "null"]
+    ProductEnvelope:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/Product"
+    ProductListEnvelope:
+      type: object
+      required: [success, message, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        meta:
+          type: object
+          required: [current_page, per_page, total, last_page, from, to, filters, sort, direction]
+          properties:
+            current_page:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer
+            last_page:
+              type: integer
+            from:
+              type: [integer, "null"]
+            to:
+              type: [integer, "null"]
+            filters:
+              type: object
+              required: [kategori, satuan]
+              properties:
+                kategori:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Category"
+                satuan:
+                  type: array
+                  items:
+                    type: string
+            sort:
+              type: string
+            direction:
+              type: string
+              enum: [asc, desc]
+    NullDataEnvelope:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: "null"

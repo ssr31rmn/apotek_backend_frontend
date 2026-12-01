@@ -14,21 +14,47 @@
 @section('content')
     <div class="grid gap-4 sm:grid-cols-3">
         <div class="stat-card">
-            <p class="stat-label">Jenis Obat</p>
+            <p class="stat-label">Total Produk</p>
             <p class="stat-value text-slate-900">{{ number_format($totalObat) }}</p>
             <p class="mt-1 text-xs text-slate-500">Terdaftar di sistem</p>
         </div>
         <div class="stat-card">
-            <p class="stat-label">Stok Menipis</p>
+            <p class="stat-label">Produk Stok Minimum</p>
             <p class="stat-value {{ $obatMenipis->count() ? 'text-amber-600' : 'text-slate-900' }}">{{ $obatMenipis->count() }}</p>
             <p class="mt-1 text-xs text-slate-500">Stok di bawah batas minimum</p>
         </div>
         <div class="stat-card">
-            <p class="stat-label">Kadaluarsa &le; 3 Bulan</p>
-            <p class="stat-value {{ $obatHampirKadaluarsa->count() ? 'text-red-600' : 'text-slate-900' }}">{{ $obatHampirKadaluarsa->count() }}</p>
+            <p class="stat-label">Produk Kedaluwarsa &le; 3 Bulan</p>
+            <p class="stat-value {{ $jumlahProdukHampirKadaluarsa ? 'text-red-600' : 'text-slate-900' }}">{{ number_format($jumlahProdukHampirKadaluarsa) }}</p>
             <p class="mt-1 text-xs text-slate-500">Perlu diperiksa lebih dulu</p>
         </div>
     </div>
+
+    @php
+        $jenisProdukLabel = [
+            'obat' => 'Obat',
+            'makanan' => 'Makanan',
+            'minuman' => 'Minuman',
+            'non_obat' => 'Non-Obat',
+        ];
+    @endphp
+    <section class="panel-card mt-6">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Ringkasan Produk per Jenis</h2>
+                <p class="mt-0.5 text-xs text-slate-500">Jumlah produk dan stok yang perlu diperiksa.</p>
+            </div>
+        </div>
+        <div class="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
+            @foreach ($jenisProdukLabel as $jenis => $label)
+                <div class="rounded-xl border border-slate-200 p-4">
+                    <p class="text-sm font-semibold text-slate-900">{{ $label }}</p>
+                    <p class="mt-2 text-xs text-slate-500">{{ number_format($produkPerJenis[$jenis] ?? 0) }} produk terdaftar</p>
+                    <p class="mt-1 text-xs font-medium text-amber-700">{{ number_format($stokMinimumPerJenis[$jenis] ?? 0) }} stok minimum</p>
+                </div>
+            @endforeach
+        </div>
+    </section>
 
     <div class="mt-6 grid gap-6 xl:grid-cols-2">
         <div class="panel-card">
@@ -44,7 +70,7 @@
                     <li class="flex items-center justify-between gap-3 px-5 py-3">
                         <div class="min-w-0">
                             <p class="truncate text-sm font-medium text-slate-900">{{ $obat->nama_obat }}</p>
-                            <p class="text-xs text-slate-500">Minimum {{ $obat->stok_minimum }} {{ $obat->satuan }}</p>
+                            <p class="text-xs text-slate-500">{{ $jenisProdukLabel[$obat->jenis_produk] ?? 'Produk' }} · Minimum {{ $obat->stok_minimum }} {{ $obat->satuan }}</p>
                         </div>
                         <span class="{{ $obat->stok < 1 ? 'badge-danger' : 'badge-warning' }} shrink-0">
                             Sisa {{ $obat->stok }}
@@ -57,6 +83,28 @@
                     </li>
                 @endforelse
             </ul>
+
+            <div class="border-t border-slate-200 px-5 py-4">
+                <div class="mb-3 flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-slate-900">Mendekati Kedaluwarsa</h3>
+                    <span class="badge-neutral">{{ number_format($jumlahProdukHampirKadaluarsa) }} produk</span>
+                </div>
+                <ul class="divide-y divide-slate-100" role="list">
+                    @forelse ($produkHampirKadaluarsa as $produk)
+                        <li class="flex items-center justify-between gap-3 py-2">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-slate-900">{{ $produk->nama_obat }}</p>
+                                <p class="text-xs text-slate-500">{{ $jenisProdukLabel[$produk->jenis_produk] ?? 'Produk' }} · {{ $produk->tanggal_kadaluarsa->translatedFormat('d M Y') }}</p>
+                            </div>
+                            <span class="{{ $produk->tanggal_kadaluarsa->isPast() ? 'badge-danger' : 'badge-warning' }}">
+                                {{ $produk->tanggal_kadaluarsa->isPast() ? 'Kedaluwarsa' : 'Segera' }}
+                            </span>
+                        </li>
+                    @empty
+                        <li class="text-sm text-slate-500">Tidak ada produk yang mendekati kedaluwarsa.</li>
+                    @endforelse
+                </ul>
+            </div>
         </div>
 
         <div class="panel-card">

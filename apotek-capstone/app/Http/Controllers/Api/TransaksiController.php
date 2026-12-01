@@ -12,6 +12,7 @@ use Dompdf\Dompdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 class TransaksiController extends Controller
 {
     /**
-     * Mengambil daftar obat yang tersedia untuk dijual pada apotek user yang sedang login.
+     * Mengambil daftar produk yang tersedia untuk dijual pada apotek user yang sedang login.
      */
     public function obatList(Request $request): JsonResponse
     {
@@ -32,14 +33,10 @@ class TransaksiController extends Controller
         $obatQuery = Obat::query()
             ->forUser($user)
             ->with('kategoriRelasi')
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('nama_obat', 'like', "%{$search}%")
-                        ->orWhere('kode_obat', 'like', "%{$search}%")
-                        ->orWhereHas('kategoriRelasi', fn($kq) => $kq->where('nama_kategori', 'like', "%{$search}%"));
-                });
-            })
-            ->when(!empty($kategoriId), fn($query) => $query->where('kategori_id', (int) $kategoriId))
+            ->where('status_aktif', true)
+            ->when($search !== '', fn ($query) => $query->search($search))
+            ->when($request->filled('jenis_produk'), fn ($query) => $query->jenisProduk($request->string('jenis_produk')->toString()))
+            ->when(! empty($kategoriId), fn ($query) => $query->where('kategori_id', (int) $kategoriId))
             ->orderBy('nama_obat');
 
         $obatList = $obatQuery->get()->map(function (Obat $obat) {
@@ -47,10 +44,17 @@ class TransaksiController extends Controller
                 'id' => $obat->id,
                 'kode_obat' => $obat->kode_obat,
                 'nama_obat' => $obat->nama_obat,
+                'kode_produk' => $obat->kode_obat,
+                'nama_produk' => $obat->nama_obat,
+                'jenis_produk' => $obat->jenis_produk,
+                'barcode' => $obat->barcode,
+                'merek' => $obat->merek,
+                'status_aktif' => $obat->status_aktif,
                 'apotek' => $obat->apotek,
                 'kategori' => $obat->kategoriRelasi ? [
                     'id' => $obat->kategoriRelasi->id_kategori,
                     'nama' => $obat->kategoriRelasi->nama_kategori,
+                    'jenis_kategori' => $obat->kategoriRelasi->jenis_kategori,
                 ] : null,
                 'satuan' => $obat->satuan,
                 'harga_jual' => (float) $obat->harga_jual,
@@ -63,7 +67,7 @@ class TransaksiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Daftar obat transaksi berhasil diambil.',
+            'message' => 'Daftar produk transaksi berhasil diambil.',
             'data' => $obatList,
             'apotek' => $user->apotek,
         ]);
@@ -105,6 +109,13 @@ class TransaksiController extends Controller
         ]);
 
         $obat = Obat::query()->forUser($user)->findOrFail($validated['obat_id']);
+        if (! $obat->status_aktif) {
+            return response()->json([
+                'success' => false,
+                'message' => "Produk {$obat->nama_obat} sedang nonaktif dan tidak dapat dijual.",
+            ], 422);
+        }
+
         $tambah = (int) ($validated['jumlah'] ?? 1);
 
         $cart = $this->sessionCart($request);
@@ -153,6 +164,13 @@ class TransaksiController extends Controller
         if ($newQty <= 0) {
             unset($cart[$obatId]);
         } else {
+            if (! $obat->status_aktif) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Produk {$obat->nama_obat} sedang nonaktif dan tidak dapat dijual.",
+                ], 422);
+            }
+
             if ($obat->stok < $newQty) {
                 return response()->json([
                     'success' => false,
@@ -243,7 +261,7 @@ class TransaksiController extends Controller
 
         // Tentukan cart map [obat_id => jumlah]
         $cartMap = [];
-        if (!empty($validated['items'])) {
+        if (! empty($validated['items'])) {
             foreach ($validated['items'] as $item) {
                 $obatId = (int) $item['obat_id'];
                 $cartMap[$obatId] = ($cartMap[$obatId] ?? 0) + (int) $item['jumlah'];
@@ -260,7 +278,7 @@ class TransaksiController extends Controller
         }
 
         try {
-            $result = DB::transaction(function () use ($cartMap, $user, $validated, $request): array {
+            $result = DB::transaction(function () use ($cartMap, $user, $validated): array {
                 $obatIds = array_keys($cartMap);
 
                 // Kunci baris obat untuk update stok atomik
@@ -278,15 +296,21 @@ class TransaksiController extends Controller
                     /** @var Obat|null $obat */
                     $obat = $obatList->get($id);
 
-                    if (!$obat) {
+                    if (! $obat) {
                         throw ValidationException::withMessages([
-                            'items' => ["Obat dengan ID {$id} tidak ditemukan pada apotek ini."],
+                            'items' => ["Produk dengan ID {$id} tidak ditemukan pada apotek ini."],
+                        ]);
+                    }
+
+                    if (! $obat->status_aktif) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Produk {$obat->nama_obat} sudah nonaktif dan tidak dapat dijual."],
                         ]);
                     }
 
                     if ($obat->stok < $jumlah) {
                         throw ValidationException::withMessages([
-                            'items' => ["Stok {$obat->nama_obat} tidak mencukupi (diminta: {$jumlah}, tersedia: {$obat->stok})."],
+                            'items' => ["Stok produk {$obat->nama_obat} tidak mencukupi (diminta: {$jumlah}, tersedia: {$obat->stok})."],
                         ]);
                     }
 
@@ -311,7 +335,7 @@ class TransaksiController extends Controller
                     ]);
                 }
 
-                $noFaktur = 'TRX-' . now()->format('Ymd-His') . '-' . Str::upper(Str::random(5));
+                $noFaktur = 'TRX-'.now()->format('Ymd-His').'-'.Str::upper(Str::random(5));
 
                 $penjualan = Penjualan::create([
                     'no_faktur' => $noFaktur,
@@ -333,6 +357,9 @@ class TransaksiController extends Controller
                         'jumlah' => $item['jumlah'],
                         'harga_jual' => $item['harga_jual'],
                         'subtotal' => $item['subtotal'],
+                        'nama_produk' => $obat->nama_obat,
+                        'kode_produk' => $obat->kode_obat,
+                        'satuan' => $obat->satuan,
                     ]);
 
                     $obat->decrement('stok', $item['jumlah']);
@@ -366,11 +393,13 @@ class TransaksiController extends Controller
                     'total' => (float) $penjualan->total,
                     'bayar' => $result['bayar'],
                     'kembalian' => $result['kembalian'],
-                    'items' => $penjualan->detail->map(fn(DetailPenjualan $d) => [
+                    'items' => $penjualan->detail->map(fn (DetailPenjualan $d) => [
                         'obat_id' => $d->obat_id,
-                        'nama_obat' => $d->obat?->nama_obat ?? '-',
-                        'kode_obat' => $d->obat?->kode_obat ?? '-',
-                        'satuan' => $d->obat?->satuan ?? '',
+                        'nama_obat' => $d->namaProduk(),
+                        'kode_obat' => $d->kodeProduk(),
+                        'nama_produk' => $d->namaProduk(),
+                        'kode_produk' => $d->kodeProduk(),
+                        'satuan' => $d->satuanProduk(),
                         'jumlah' => (int) $d->jumlah,
                         'harga_jual' => (float) $d->harga_jual,
                         'subtotal' => (float) $d->subtotal,
@@ -384,9 +413,11 @@ class TransaksiController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Throwable $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan saat memproses transaksi: ' . $e->getMessage(),
+                'message' => 'Terjadi kesalahan saat memproses transaksi. Silakan coba kembali.',
             ], 500);
         }
     }
@@ -407,7 +438,7 @@ class TransaksiController extends Controller
         $hariIni = CarbonImmutable::today();
 
         $baseQuery = Penjualan::query()
-            ->when($user->apotek, fn($q) => $q->whereHas('user', fn($uq) => $uq->where('apotek', $user->apotek)));
+            ->when($user->apotek, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->where('apotek', $user->apotek)));
 
         $totalHariIni = (clone $baseQuery)
             ->whereDate('tanggal_penjualan', $hariIni->toDateString())
@@ -423,13 +454,13 @@ class TransaksiController extends Controller
                 $query->where(function ($q) use ($search) {
                     $q->where('no_faktur', 'like', "%{$search}%")
                         ->orWhere('nama_pelanggan', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn($uq) => $uq->where('name', 'like', "%{$search}%"));
+                        ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%"));
                 });
             })
-            ->when(!empty($tanggalMulai), function ($query) use ($tanggalMulai) {
+            ->when(! empty($tanggalMulai), function ($query) use ($tanggalMulai) {
                 $query->whereDate('tanggal_penjualan', '>=', $tanggalMulai);
             })
-            ->when(!empty($tanggalSelesai), function ($query) use ($tanggalSelesai) {
+            ->when(! empty($tanggalSelesai), function ($query) use ($tanggalSelesai) {
                 $query->whereDate('tanggal_penjualan', '<=', $tanggalSelesai);
             })
             ->orderByDesc('tanggal_penjualan');
@@ -449,11 +480,14 @@ class TransaksiController extends Controller
                 'keterangan' => $item->keterangan,
                 'total' => (float) $item->total,
                 'total_item' => (int) $item->detail->sum('jumlah'),
-                'rincian' => $item->detail->map(fn(DetailPenjualan $d) => [
+                'rincian' => $item->detail->map(fn (DetailPenjualan $d) => [
                     'id' => $d->id,
                     'obat_id' => $d->obat_id,
-                    'nama_obat' => $d->obat?->nama_obat ?? '-',
-                    'satuan' => $d->obat?->satuan ?? '',
+                    'nama_obat' => $d->namaProduk(),
+                    'nama_produk' => $d->namaProduk(),
+                    'kode_obat' => $d->kodeProduk(),
+                    'kode_produk' => $d->kodeProduk(),
+                    'satuan' => $d->satuanProduk(),
                     'jumlah' => (int) $d->jumlah,
                     'harga_jual' => (float) $d->harga_jual,
                     'subtotal' => (float) $d->subtotal,
@@ -488,7 +522,7 @@ class TransaksiController extends Controller
         abort_unless($user instanceof User && $user->hasValidApotekRole(), 403);
 
         $penjualan = Penjualan::query()
-            ->when($user->apotek, fn($q) => $q->whereHas('user', fn($uq) => $uq->where('apotek', $user->apotek)))
+            ->when($user->apotek, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->where('apotek', $user->apotek)))
             ->with(['user', 'detail.obat'])
             ->whereKey($id)
             ->firstOrFail();
@@ -505,9 +539,12 @@ class TransaksiController extends Controller
                 'metode_pembayaran' => $penjualan->metode_pembayaran,
                 'keterangan' => $penjualan->keterangan,
                 'total' => (float) $penjualan->total,
-                'items' => $penjualan->detail->map(fn(DetailPenjualan $d) => [
-                    'nama_obat' => $d->obat?->nama_obat ?? '-',
-                    'satuan' => $d->obat?->satuan ?? '',
+                'items' => $penjualan->detail->map(fn (DetailPenjualan $d) => [
+                    'nama_obat' => $d->namaProduk(),
+                    'nama_produk' => $d->namaProduk(),
+                    'kode_obat' => $d->kodeProduk(),
+                    'kode_produk' => $d->kodeProduk(),
+                    'satuan' => $d->satuanProduk(),
                     'jumlah' => (int) $d->jumlah,
                     'harga_jual' => (float) $d->harga_jual,
                     'subtotal' => (float) $d->subtotal,
@@ -525,7 +562,7 @@ class TransaksiController extends Controller
         abort_unless($user instanceof User && $user->hasValidApotekRole(), 403);
 
         $penjualan = Penjualan::query()
-            ->when($user->apotek, fn($q) => $q->whereHas('user', fn($uq) => $uq->where('apotek', $user->apotek)))
+            ->when($user->apotek, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->where('apotek', $user->apotek)))
             ->with(['user', 'detail.obat'])
             ->whereKey($id)
             ->firstOrFail();
@@ -539,7 +576,7 @@ class TransaksiController extends Controller
 
         return response($dompdf->output(), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="laporan-' . $penjualan->id . '-' . $penjualan->tanggal_penjualan?->format('Y-m-d') . '.pdf"',
+            'Content-Disposition' => 'attachment; filename="laporan-'.$penjualan->id.'-'.$penjualan->tanggal_penjualan?->format('Y-m-d').'.pdf"',
         ]);
     }
 
@@ -560,7 +597,7 @@ class TransaksiController extends Controller
         $tanggalSelesai = CarbonImmutable::createFromFormat('Y-m-d', $validated['tanggal_selesai']);
 
         $penjualan = Penjualan::query()
-            ->when($user->apotek, fn($q) => $q->whereHas('user', fn($uq) => $uq->where('apotek', $user->apotek)))
+            ->when($user->apotek, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->where('apotek', $user->apotek)))
             ->with(['user', 'detail.obat'])
             ->whereBetween('tanggal_penjualan', [$tanggalMulai->startOfDay(), $tanggalSelesai->endOfDay()])
             ->orderBy('tanggal_penjualan')
@@ -578,7 +615,7 @@ class TransaksiController extends Controller
 
         return response($dompdf->output(), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="laporan-penjualan-' . $tanggalMulai->format('Y-m-d') . '-sampai-' . $tanggalSelesai->format('Y-m-d') . '.pdf"',
+            'Content-Disposition' => 'attachment; filename="laporan-penjualan-'.$tanggalMulai->format('Y-m-d').'-sampai-'.$tanggalSelesai->format('Y-m-d').'.pdf"',
         ]);
     }
 
@@ -591,14 +628,15 @@ class TransaksiController extends Controller
             return [];
         }
 
-        $key = 'cart_' . ($request->user()?->id ?? 'guest');
+        $key = 'cart_'.($request->user()?->id ?? 'guest');
+
         return collect($request->session()->get($key, []))
-            ->mapWithKeys(fn($qty, $id) => [(int) $id => (int) $qty])
+            ->mapWithKeys(fn ($qty, $id) => [(int) $id => (int) $qty])
             ->all();
     }
 
     /**
-     * @param array<int, int> $cart
+     * @param  array<int, int>  $cart
      */
     private function saveSessionCart(Request $request, array $cart): void
     {
@@ -606,13 +644,13 @@ class TransaksiController extends Controller
             return;
         }
 
-        $key = 'cart_' . ($request->user()?->id ?? 'guest');
+        $key = 'cart_'.($request->user()?->id ?? 'guest');
         $request->session()->put($key, $cart);
     }
 
     /**
-     * @param array<int, int> $cart
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     * @param  array<int, int>  $cart
+     * @return Collection<int, array<string, mixed>>
      */
     private function buildCartItems(User $user, array $cart)
     {
@@ -628,7 +666,7 @@ class TransaksiController extends Controller
 
         return collect($cart)->map(function (int $qty, int $id) use ($obatList) {
             $obat = $obatList->get($id);
-            if (!$obat) {
+            if (! $obat) {
                 return null;
             }
 
@@ -638,6 +676,11 @@ class TransaksiController extends Controller
                 'obat_id' => $obat->id,
                 'kode_obat' => $obat->kode_obat,
                 'nama_obat' => $obat->nama_obat,
+                'kode_produk' => $obat->kode_obat,
+                'nama_produk' => $obat->nama_obat,
+                'jenis_produk' => $obat->jenis_produk,
+                'barcode' => $obat->barcode,
+                'merek' => $obat->merek,
                 'satuan' => $obat->satuan,
                 'stok' => (int) $obat->stok,
                 'harga_jual' => (float) $obat->harga_jual,
@@ -650,6 +693,7 @@ class TransaksiController extends Controller
     private function toCents(string $amount): int
     {
         [$whole, $fraction] = array_pad(explode('.', $amount, 2), 2, '');
+
         return ((int) $whole * 100) + (int) str_pad(substr($fraction, 0, 2), 2, '0');
     }
 

@@ -5,7 +5,20 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { PlaceholderPanel, StatusBadge } from "@/components/ui";
 import { StatCard } from "@/components/stat-card";
-import { DashboardData, dashboardData } from "@/lib/api";
+import { DashboardData, dashboardData, JenisProduk } from "@/lib/api";
+
+const jenisProdukLabels: Record<JenisProduk, string> = {
+  obat: "Obat",
+  makanan: "Makanan",
+  minuman: "Minuman",
+  non_obat: "Non-Obat",
+};
+const jenisProdukOrder: JenisProduk[] = [
+  "obat",
+  "makanan",
+  "minuman",
+  "non_obat",
+];
 
 function formatRupiah(value: number) {
   return new Intl.NumberFormat("id-ID", {
@@ -47,9 +60,23 @@ export function DashboardView() {
   }, []);
 
   const stats = data?.stats;
-  const obatMenipis = data?.perlu_perhatian.obat_menipis ?? [];
-  const obatKedaluwarsa = data?.perlu_perhatian.obat_kedaluwarsa ?? [];
-  const totalPerhatian = obatMenipis.length + obatKedaluwarsa.length;
+  const produkMenipis = data?.perlu_perhatian.produk_menipis ?? [];
+  const produkKedaluwarsa = data?.perlu_perhatian.produk_kedaluwarsa ?? [];
+  const totalPerhatian =
+    (stats?.stok_menipis ?? 0) +
+    (stats?.produk_kedaluwarsa_3_bulan ?? 0);
+  const produkPerJenis = stats?.produk_per_jenis ?? {
+    obat: 0,
+    makanan: 0,
+    minuman: 0,
+    non_obat: 0,
+  };
+  const stokMinimumPerJenis = stats?.stok_minimum_per_jenis ?? {
+    obat: 0,
+    makanan: 0,
+    minuman: 0,
+    non_obat: 0,
+  };
   const transaksiTerbaru = data?.transaksi_terbaru ?? [];
 
   return (
@@ -71,20 +98,19 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* Grid 4 Kartu Statistik */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <StatCard
-          label="Jenis obat"
-          value={loading ? "--" : String(stats?.total_obat ?? 0)}
+          label="Total produk"
+          value={loading ? "--" : String(stats?.total_produk ?? 0)}
           helper={
             loading
               ? "Memuat data backend..."
-              : "Terdaftar aktif di apotek"
+              : "Terdaftar di apotek"
           }
           tone="teal"
         />
         <StatCard
-          label="Stok menipis"
+          label="Produk stok minimum"
           value={loading ? "--" : String(stats?.stok_menipis ?? 0)}
           helper={
             loading
@@ -94,6 +120,12 @@ export function DashboardView() {
                 : "Semua stok aman"
           }
           tone="amber"
+        />
+        <StatCard
+          label="Kedaluwarsa ≤ 3 bulan"
+          value={loading ? "--" : String(stats?.produk_kedaluwarsa_3_bulan ?? 0)}
+          helper={loading ? "Memeriksa tanggal..." : "Termasuk yang sudah kedaluwarsa"}
+          tone="red"
         />
         <StatCard
           label="Transaksi hari ini"
@@ -121,15 +153,38 @@ export function DashboardView() {
         />
       </div>
 
-      {/* Grid 2 Panel Detail */}
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4">
+          <h2 className="font-bold text-slate-950">Ringkasan Produk per Jenis</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Jumlah produk terdaftar dan stok yang perlu diperiksa.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {jenisProdukOrder.map((jenis) => (
+            <div key={jenis} className="rounded-xl border border-slate-200 p-4">
+              <p className="text-sm font-semibold text-slate-900">
+                {jenisProdukLabels[jenis]}
+              </p>
+              <p className="mt-2 text-xl font-bold text-slate-900">
+                {loading ? "--" : produkPerJenis[jenis]}
+              </p>
+              <p className="text-xs text-slate-500">produk terdaftar</p>
+              <p className="mt-2 text-xs font-medium text-amber-700">
+                {loading ? "--" : stokMinimumPerJenis[jenis]} stok minimum
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        {/* Panel 1: Perlu Perhatian (Stok Menipis & Kedaluwarsa) */}
         <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="font-bold text-slate-950">Perlu perhatian</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Stok dan kedaluwarsa yang perlu diperiksa.
+                Stok dan tanggal kedaluwarsa produk yang perlu diperiksa.
               </p>
             </div>
             {loading ? (
@@ -164,7 +219,7 @@ export function DashboardView() {
             ) : (
               <div className="space-y-4">
                 {/* Daftar Stok Menipis */}
-                {obatMenipis.length > 0 && (
+                {produkMenipis.length > 0 && (
                   <div>
                     <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
                       <span>Stok di Bawah Batas Minimum</span>
@@ -172,32 +227,32 @@ export function DashboardView() {
                         href="/obat"
                         className="font-semibold text-teal-700 hover:text-teal-800"
                       >
-                        Lihat obat →
+                        Lihat produk →
                       </Link>
                     </div>
                     <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/60">
-                      {obatMenipis.map((obat) => (
+                      {produkMenipis.map((produk) => (
                         <li
-                          key={`menipis-${obat.id}`}
+                          key={`menipis-${produk.id}`}
                           className="flex items-center justify-between gap-3 px-4 py-3"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-slate-900">
-                              {obat.nama_obat}
+                              {produk.nama_produk}
                             </p>
                             <p className="text-xs text-slate-500">
-                              Kode: {obat.kode_obat} · Min. {obat.stok_minimum}{" "}
-                              {obat.satuan}
+                              {jenisProdukLabels[produk.jenis_produk]} · Kode: {produk.kode_produk} · Min. {produk.stok_minimum}{" "}
+                              {produk.satuan}
                             </p>
                           </div>
                           <span
                             className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
-                              obat.stok < 1
+                              produk.stok < 1
                                 ? "bg-red-100 text-red-700"
                                 : "bg-amber-100 text-amber-800"
                             }`}
                           >
-                            Sisa {obat.stok} {obat.satuan}
+                            Sisa {produk.stok} {produk.satuan}
                           </span>
                         </li>
                       ))}
@@ -206,42 +261,42 @@ export function DashboardView() {
                 )}
 
                 {/* Daftar Mendekati Kedaluwarsa */}
-                {obatKedaluwarsa.length > 0 && (
+                {produkKedaluwarsa.length > 0 && (
                   <div>
                     <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
                       <span>Kedaluwarsa ≤ 3 Bulan</span>
                       <Link
-                        href="/batch-obat"
+                        href="/obat"
                         className="font-semibold text-teal-700 hover:text-teal-800"
                       >
-                        Lihat batch →
+                        Lihat produk →
                       </Link>
                     </div>
                     <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/60">
-                      {obatKedaluwarsa.map((obat) => (
+                      {produkKedaluwarsa.map((produk) => (
                         <li
-                          key={`ed-${obat.id}`}
+                          key={`ed-${produk.id}`}
                           className="flex items-center justify-between gap-3 px-4 py-3"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-slate-900">
-                              {obat.nama_obat}
+                              {produk.nama_produk}
                             </p>
                             <p className="text-xs text-slate-500">
-                              Kode: {obat.kode_obat} · Stok {obat.stok}{" "}
-                              {obat.satuan}
+                              {jenisProdukLabels[produk.jenis_produk]} · Kode: {produk.kode_produk} · Stok {produk.stok}{" "}
+                              {produk.satuan}
                             </p>
                           </div>
                           <span
                             className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
-                              obat.is_expired
+                              produk.is_expired
                                 ? "bg-red-100 text-red-700"
                                 : "bg-amber-100 text-amber-800"
                             }`}
                           >
-                            {obat.is_expired
+                            {produk.is_expired
                               ? "Sudah Kedaluwarsa"
-                              : `ED: ${obat.tanggal_kadaluarsa}`}
+                              : `ED: ${produk.tanggal_kadaluarsa}`}
                           </span>
                         </li>
                       ))}

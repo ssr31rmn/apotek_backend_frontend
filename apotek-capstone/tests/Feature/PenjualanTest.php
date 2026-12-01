@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\DetailPenjualan;
+use App\Models\Obat;
 use App\Models\Penjualan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -108,6 +110,52 @@ class PenjualanTest extends TestCase
         $this->assertStringContainsString('TRX-20260928-001', $html);
         $this->assertStringContainsString('Total seluruh transaksi: Rp 95.500', $html);
         $this->assertStringNotContainsString('TRX-20260926', $html);
+    }
+
+    public function test_pdf_menampilkan_nama_produk_non_obat_dengan_label_umum(): void
+    {
+        $transaksi = Penjualan::where('no_faktur', 'TRX-20260928-001')->firstOrFail();
+        $produk = Obat::create([
+            'kode_obat' => 'MKN-PDF-01',
+            'nama_obat' => 'Biskuit Produk Uji',
+            'jenis_produk' => 'makanan',
+            'apotek' => 'Apotek A',
+            'satuan' => 'Pcs',
+            'harga_beli' => 1000,
+            'harga_jual' => 2000,
+            'stok' => 10,
+            'stok_minimum' => 2,
+        ]);
+        DetailPenjualan::create([
+            'penjualan_id' => $transaksi->id,
+            'obat_id' => $produk->id,
+            'jumlah' => 2,
+            'harga_jual' => 2000,
+            'subtotal' => 4000,
+            'nama_produk' => 'Biskuit Produk Uji',
+            'kode_produk' => 'MKN-PDF-01',
+            'satuan' => 'Pcs',
+        ]);
+        $transaksi = $transaksi->fresh(['user', 'detail.obat']);
+
+        $strukHtml = view('kasir.riwayat.pdf', ['transaksi' => $transaksi])->render();
+        $laporanHtml = view('kasir.riwayat.pdf-rentang', [
+            'penjualan' => collect([$transaksi]),
+            'tanggalMulai' => CarbonImmutable::parse('2026-09-28'),
+            'tanggalSelesai' => CarbonImmutable::parse('2026-09-28'),
+            'totalKeseluruhan' => $transaksi->total,
+        ])->render();
+
+        foreach ([$strukHtml, $laporanHtml] as $html) {
+            $this->assertStringContainsString('Biskuit Produk Uji', $html);
+            $this->assertStringContainsString('Nama produk', $html);
+            $this->assertStringNotContainsString('Nama obat', $html);
+        }
+
+        $this->actingAs(User::where('email', 'kasir.a@apotek.test')->firstOrFail())
+            ->get(route('kasir.riwayat'))
+            ->assertOk()
+            ->assertSee('Biskuit Produk Uji');
     }
 
     public function test_laporan_pdf_gabungan_menolak_rentang_tanggal_yang_tidak_valid(): void

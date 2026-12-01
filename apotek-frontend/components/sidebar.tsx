@@ -4,14 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { navigationItems } from "@/lib/navigation";
 import { Icon } from "@/components/icon";
+import { AuthUser } from "@/lib/api";
 
 type SidebarProps = {
   open: boolean;
   onClose: () => void;
+  user: AuthUser;
 };
 
-export function Sidebar({ open, onClose }: SidebarProps) {
+export function Sidebar({ open, onClose, user }: SidebarProps) {
   const pathname = usePathname();
+  const visibleItems = navigationItems.filter(
+    (item) =>
+      !item.permission || user.permissions.includes(item.permission),
+  );
 
   return (
     <>
@@ -46,7 +52,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           Menu utama
         </div>
         <nav className="flex-1 space-y-1 px-3" aria-label="Navigasi utama">
-          {navigationItems.map((item) => {
+          {visibleItems.map((item) => {
             const active =
               pathname === item.href ||
               (item.href !== "/dashboard" &&
@@ -74,8 +80,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               Mode tampilan
             </p>
             <p className="mt-1 text-xs leading-5 text-slate-500">
-              Navigasi dan data akan terhubung ke Laravel API pada tahap
-              berikutnya.
+              Data produk dan kategori dikelola melalui Laravel API.
             </p>
           </div>
         </div>

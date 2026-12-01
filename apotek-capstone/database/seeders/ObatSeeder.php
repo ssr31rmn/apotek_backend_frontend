@@ -23,11 +23,19 @@ class ObatSeeder extends Seeder
             ['kode_obat' => 'OBT010', 'nama_obat' => 'Salep Minyak Kayu Putih', 'apotek' => 'Apotek B', 'kategori' => 'Obat Topikal', 'satuan' => 'Tube', 'harga_beli' => 8000, 'harga_jual' => 12500, 'stok' => 31, 'stok_minimum' => 12, 'tanggal_kadaluarsa' => '2028-04-18'],
             ['kode_obat' => 'OBT011', 'nama_obat' => 'Amlodipine 5 mg', 'apotek' => 'Apotek B', 'kategori' => 'Resep Dokter', 'satuan' => 'Strip', 'harga_beli' => 11500, 'harga_jual' => 17000, 'stok' => 9, 'stok_minimum' => 12, 'tanggal_kadaluarsa' => '2027-09-28'],
             ['kode_obat' => 'OBT012', 'nama_obat' => 'Oralit', 'apotek' => 'Apotek B', 'kategori' => 'Suplemen', 'satuan' => 'Dus', 'harga_beli' => 14000, 'harga_jual' => 21000, 'stok' => 45, 'stok_minimum' => 10, 'tanggal_kadaluarsa' => '2028-02-20'],
+            ['kode_obat' => 'MKN001', 'nama_obat' => 'Biskuit Gandum', 'jenis_produk' => 'makanan', 'barcode' => '8991000000001', 'merek' => 'Sehat', 'apotek' => 'Apotek A', 'kategori' => Kategori::NAMA_NON_OBAT, 'jenis_kategori' => 'non_obat', 'satuan' => 'Bungkus', 'harga_beli' => 6000, 'harga_jual' => 8500, 'stok' => 30, 'stok_minimum' => 5],
+            ['kode_obat' => 'MNM001', 'nama_obat' => 'Air Mineral 600 ml', 'jenis_produk' => 'minuman', 'barcode' => '8991000000002', 'merek' => 'Segar', 'apotek' => 'Apotek B', 'kategori' => Kategori::NAMA_NON_OBAT, 'jenis_kategori' => 'non_obat', 'satuan' => 'Botol', 'harga_beli' => 2000, 'harga_jual' => 3500, 'stok' => 48, 'stok_minimum' => 8],
+            ['kode_obat' => 'NOB001', 'nama_obat' => 'Masker Medis', 'jenis_produk' => 'non_obat', 'barcode' => '8991000000003', 'merek' => 'Medika', 'apotek' => 'Apotek A', 'kategori' => Kategori::NAMA_NON_OBAT, 'jenis_kategori' => 'non_obat', 'satuan' => 'Box', 'harga_beli' => 18000, 'harga_jual' => 25000, 'stok' => 25, 'stok_minimum' => 5],
         ];
 
         foreach ($obat as $item) {
-            $item['kategori_id'] = Kategori::firstOrCreate(['nama_kategori' => $item['kategori']])->id_kategori;
+            $jenisKategori = $item['jenis_kategori'] ?? 'obat';
+            $item['kategori_id'] = Kategori::firstOrCreate(
+                ['nama_kategori' => $item['kategori']],
+                ['jenis_kategori' => $jenisKategori],
+            )->id_kategori;
             unset($item['kategori']);
+            unset($item['jenis_kategori']);
             Obat::updateOrCreate(['kode_obat' => $item['kode_obat']], $item);
         }
     }

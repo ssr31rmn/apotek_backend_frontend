@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Data Kategori')
 @section('header', 'Data Kategori')
-@section('subheader', 'Kelola master kategori obat')
+@section('subheader', 'Kelola master kategori produk')
 @section('actions')
 @can('kategori.kelola')
 <a href="{{ route('kategori.create') }}" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Tambah Kategori</a>
@@ -14,7 +14,8 @@
             <tr>
                 <th class="px-5 py-3">ID</th>
                 <th class="px-5 py-3">Nama Kategori</th>
-                <th class="px-5 py-3">Jumlah Obat</th>
+                <th class="px-5 py-3">Kelompok</th>
+                <th class="px-5 py-3">Jumlah Produk</th>
                 @can('kategori.kelola')
                 <th class="px-5 py-3 text-right">Aksi</th>
                 @endcan
@@ -25,6 +26,7 @@
             <tr>
                 <td class="px-5 py-3 font-mono text-slate-500">{{ $item->id_kategori }}</td>
                 <td class="px-5 py-3 font-medium text-slate-900">{{ $item->nama_kategori }}</td>
+                <td class="px-5 py-3">{{ $item->jenis_kategori === 'obat' ? 'Obat' : 'Non-Obat' }}</td>
                 <td class="px-5 py-3">{{ $item->obat_count }}</td>
                 @can('kategori.kelola')
                 <td class="px-5 py-3 text-right">
@@ -36,7 +38,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="{{ auth()->user()?->can('kategori.kelola') ? 4 : 3 }}" class="px-5 py-8 text-center text-slate-500">Belum ada kategori.</td>
+                <td colspan="{{ auth()->user()?->can('kategori.kelola') ? 5 : 4 }}" class="px-5 py-8 text-center text-slate-500">Belum ada kategori.</td>
             </tr>
             @endforelse
         </tbody>

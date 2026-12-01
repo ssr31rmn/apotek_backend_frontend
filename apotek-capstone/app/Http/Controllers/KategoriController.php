@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ValidatesCategoryData;
 use App\Models\Kategori;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -9,6 +10,8 @@ use Illuminate\View\View;
 
 class KategoriController extends Controller
 {
+    use ValidatesCategoryData;
+
     public function index(): View
     {
         return view('admin.kategori.index', ['kategori' => Kategori::withCount('obat')->orderBy('nama_kategori')->get()]);
@@ -21,7 +24,7 @@ class KategoriController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Kategori::create($this->validatedData($request));
+        Kategori::create($this->validatedCategoryData($request));
 
         return to_route('kategori.index')->with('success', 'Kategori berhasil ditambahkan.');
     }
@@ -33,26 +36,19 @@ class KategoriController extends Controller
 
     public function update(Request $request, Kategori $kategori): RedirectResponse
     {
-        $kategori->update($this->validatedData($request, $kategori));
+        $kategori->update($this->validatedCategoryData($request, $kategori));
 
         return to_route('kategori.index')->with('success', 'Kategori berhasil diperbarui.');
     }
 
     public function destroy(Kategori $kategori): RedirectResponse
     {
-        if ($kategori->obat()->exists()) {
-            return to_route('kategori.index')->with('error', 'Kategori yang masih digunakan obat tidak dapat dihapus.');
+        if ($kategori->obat()->withTrashed()->exists()) {
+            return to_route('kategori.index')->with('error', 'Kategori yang masih digunakan produk tidak dapat dihapus.');
         }
 
         $kategori->delete();
 
         return to_route('kategori.index')->with('success', 'Kategori berhasil dihapus.');
-    }
-
-    private function validatedData(Request $request, ?Kategori $kategori = null): array
-    {
-        return $request->validate([
-            'nama_kategori' => ['required', 'string', 'max:50', 'unique:kategori,nama_kategori,' . ($kategori?->id_kategori ?? 'NULL') . ',id_kategori'],
-        ]);
     }
 }

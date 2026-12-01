@@ -64,7 +64,7 @@
                         <tr class="bg-slate-50">
                             <td colspan="6" class="px-5 py-3 text-xs text-slate-600">
                                 <span class="font-semibold text-slate-700">Rincian:</span>
-                                {{ $item->detail->map(fn ($detail) => $detail->obat->nama_obat.' ('.$detail->jumlah.' '.$detail->obat->satuan.')')->join(', ') }}
+                                {{ $item->detail->map(fn ($detail) => $detail->namaProduk().' ('.$detail->jumlah.' '.$detail->satuanProduk().')')->join(', ') }}
                             </td>
                         </tr>
                     @empty
@@ -90,7 +90,7 @@
                             <p class="mt-0.5 text-xs text-slate-500">
                                 {{ $item->tanggal_penjualan->format('d/m/Y H:i') }} &middot; {{ $item->user->name }} &middot; {{ $item->detail->sum('jumlah') }} item
                             </p>
-                            <p class="mt-1 text-xs text-slate-500">{{ $item->detail->map(fn ($detail) => $detail->obat->nama_obat.' ('.$detail->jumlah.')')->join(', ') }}</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ $item->detail->map(fn ($detail) => $detail->namaProduk().' ('.$detail->jumlah.')')->join(', ') }}</p>
                         </div>
                         <div class="shrink-0 text-right">
                             <p class="font-semibold text-slate-900">Rp {{ number_format($item->total, 0, ',', '.') }}</p>
